@@ -1,29 +1,20 @@
-import { getDDragonVersion } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
-import { getChampions } from "@/lib/opgg/api";
+import { getPickerData } from "@/lib/picker";
 import { FavoritesEditor } from "./FavoritesEditor";
 
 export const metadata = { title: "Favoritos · LoL Painel" };
 
 export default async function FavoritesPage() {
-  const [champions, version, favorites] = await Promise.all([
-    getChampions(),
-    getDDragonVersion(),
-    getFavorites(),
-  ]);
+  const [picker, favorites] = await Promise.all([getPickerData(), getFavorites()]);
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Favoritos</h1>
         <p className="mt-1 text-sm text-muted">
-          Os campeões de cada rota que entram na comparação da tela de Matchup.
+          Os campeões de cada rota que entram na comparação da tela de Matchup. Ficam salvos no banco de dados.
         </p>
       </div>
-      <FavoritesEditor
-        champions={champions.map(({ id, key, name }) => ({ id, key, name }))}
-        version={version}
-        initial={favorites}
-      />
+      <FavoritesEditor picker={picker} initial={favorites} />
     </div>
   );
 }

@@ -1,30 +1,22 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { ChampionPicker, iconUrl, type PickerData } from "@/components/ChampionPicker";
 import { MY_POSITIONS, POSITION_LABEL } from "@/lib/config";
 import type { Favorites } from "@/lib/favorites";
 import type { Position } from "@/lib/opgg/api";
 import { saveFavorites } from "./actions";
 
-type Champ = { id: number; key: string; name: string };
-
-export function FavoritesEditor({
-  champions,
-  version,
-  initial,
-}: {
-  champions: Champ[];
-  version: string;
-  initial: Favorites;
-}) {
+export function FavoritesEditor({ picker, initial }: { picker: PickerData; initial: Favorites }) {
   const [favorites, setFavorites] = useState<Favorites>(initial);
   const [saved, setSaved] = useState<Favorites>(initial);
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const byId = useMemo(() => new Map(champions.map((c) => [c.id, c])), [champions]);
+  const byId = useMemo(() => new Map(picker.champions.map((c) => [c.id, c])), [picker.champions]);
   const dirty = JSON.stringify(favorites) !== JSON.stringify(saved);
 
-  function add(pos: Position, champ: Champ) {
-    setFavorites((f) => (f[pos].includes(champ.id) ? f : { ...f, [pos]: [...f[pos], champ.id] }));
+  function add(pos: Position, id: number) {
+    setFavorites((f) => (f[pos].includes(id) ? f : { ...f, [pos]: [...f[pos], id] }));
   }
   function remove(pos: Position, id: number) {
     setFavorites((f) => ({ ...f, [pos]: f[pos].filter((x) => x !== id) }));
@@ -39,29 +31,34 @@ export function FavoritesEditor({
     });
   }
   function save() {
+    setError(null);
     startTransition(async () => {
-      await saveFavorites(favorites);
-      setSaved(favorites);
+      const r = await saveFavorites(favorites);
+      if (r.ok) {
+        setFavorites(r.favorites);
+        setSaved(r.favorites);
+      } else {
+        setError(r.error);
+      }
     });
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <datalist id="champions">
-        {champions.map((c) => (
-          <option key={c.id} value={c.name} />
-        ))}
-      </datalist>
-
       {MY_POSITIONS.map((pos) => (
         <section key={pos} className="card p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="font-semibold">{POSITION_LABEL[pos]}</h2>
-            <AddChampion
-              champions={champions}
-              onAdd={(c) => add(pos, c)}
-              label={`Adicionar campeão em ${POSITION_LABEL[pos]}`}
-            />
+            <ChampionPicker
+              data={picker}
+              onSelect={(c) => c && add(pos, c.id)}
+              defaultRole={pos}
+              title={`Adicionar em ${POSITION_LABEL[pos]}`}
+              disabledIds={new Set(favorites[pos])}
+              triggerClassName="btn-ghost flex items-center gap-1.5 py-1.5 text-sm"
+            >
+              <span aria-hidden>+</span> Adicionar
+            </ChampionPicker>
           </div>
           {favorites[pos].length === 0 ? (
             <p className="text-sm text-muted">Nenhum favorito nesta rota.</p>
@@ -72,13 +69,7 @@ export function FavoritesEditor({
                 if (!c) return null;
                 return (
                   <li key={id} className="flex items-center gap-2 rounded-xl bg-surface-2 py-1 pl-1 pr-2">
-                    <img
-                      src={`https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${c.key}.png`}
-                      alt=""
-                      width={32}
-                      height={32}
-                      className="rounded-lg"
-                    />
+                    <img src={iconUrl(picker.version, c.key)} alt="" width={32} height={32} className="rounded-lg" />
                     <span className="text-sm">{c.name}</span>
                     <div className="flex items-center text-muted">
                       <button
@@ -116,8 +107,13 @@ export function FavoritesEditor({
         </section>
       ))}
 
-      <div className="sticky bottom-4 flex items-center justify-end gap-3">
-        {!dirty && !pending && <span className="text-sm text-muted">Tudo salvo</span>}
+      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl bg-bg/80 p-2 backdrop-blur">
+        {error && (
+          <span role="alert" className="mr-auto text-sm text-loss">
+            {error}
+          </span>
+        )}
+        {!dirty && !pending && !error && <span className="text-sm text-muted">Tudo salvo</span>}
         <button
           type="button"
           onClick={() => setFavorites(saved)}
@@ -130,49 +126,6 @@ export function FavoritesEditor({
           {pending ? "Salvando…" : "Salvar favoritos"}
         </button>
       </div>
-    </div>
-  );
-}
-
-function AddChampion({
-  champions,
-  onAdd,
-  label,
-}: {
-  champions: Champ[];
-  onAdd: (c: Champ) => void;
-  label: string;
-}) {
-  const [value, setValue] = useState("");
-  function submit() {
-    const v = value.trim().toLowerCase();
-    const c =
-      champions.find((x) => x.name.toLowerCase() === v) ??
-      champions.find((x) => x.name.toLowerCase().startsWith(v));
-    if (v && c) {
-      onAdd(c);
-      setValue("");
-    }
-  }
-  return (
-    <div className="flex w-full max-w-64 gap-2">
-      <input
-        list="champions"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            submit();
-          }
-        }}
-        placeholder="Adicionar campeão"
-        aria-label={label}
-        className="input py-1.5 text-sm"
-      />
-      <button type="button" onClick={submit} className="btn-ghost py-1.5 text-sm">
-        +
-      </button>
     </div>
   );
 }

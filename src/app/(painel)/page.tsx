@@ -127,7 +127,14 @@ async function ProfileSection() {
 }
 
 async function FavoritesSection() {
-  const [favorites, { byId, version }] = await Promise.all([getFavorites(), championMap()]);
+  let favorites;
+  let maps;
+  try {
+    [favorites, maps] = await Promise.all([getFavorites(), championMap()]);
+  } catch (e) {
+    return <SectionError title="Seus favoritos" error={e} />;
+  }
+  const { byId, version } = maps;
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">

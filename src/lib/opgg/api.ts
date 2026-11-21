@@ -235,3 +235,53 @@ export const getSynergies = unstable_cache(
   ["opgg-synergies-v1"],
   { revalidate: 60 * 60 * 6 },
 );
+
+// ---------- Lane meta (which champions play each role) ----------
+
+export type LaneMetaEntry = { id: number; tier: number; winRate: number; pickRate: number };
+export type LaneMeta = Record<Position, LaneMetaEntry[]>;
+
+type MetaRow = {
+  champion: string;
+  is_rip: boolean;
+  win_rate: number;
+  pick_rate: number;
+  role_rate: number;
+  tier: number;
+};
+
+/** Champions seen in each position, most picked first. */
+export const getLaneMeta = unstable_cache(
+  async (): Promise<LaneMeta> => {
+    const positions: Position[] = ["top", "jungle", "mid", "adc", "support"];
+    const [r, champions] = await Promise.all([
+      callOpgg<{ data: { positions: Partial<Record<Position, MetaRow[]>> } }>(
+        "lol_list_lane_meta_champions",
+        {
+          position: "all",
+          lang: "en_US",
+          desired_output_fields: positions.map(
+            (p) => `data.positions.${p}[].{champion,is_rip,win_rate,pick_rate,role_rate,tier}`,
+          ),
+        },
+      ),
+      getChampions(),
+    ]);
+    const byName = new Map(champions.map((c) => [c.name.toLowerCase(), c.id]));
+    const out = {} as LaneMeta;
+    for (const p of positions) {
+      out[p] = (r.data.positions[p] ?? [])
+        .map((row) => ({
+          id: byName.get(row.champion.toLowerCase()) ?? 0,
+          tier: row.tier,
+          winRate: row.win_rate,
+          pickRate: row.pick_rate,
+        }))
+        .filter((e) => e.id > 0)
+        .sort((a, b) => b.pickRate - a.pickRate);
+    }
+    return out;
+  },
+  ["opgg-lane-meta-v1"],
+  { revalidate: 60 * 60 * 12 },
+);

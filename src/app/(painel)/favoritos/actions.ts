@@ -1,20 +1,19 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { FAVORITES_COOKIE, sanitizeFavorites, type Favorites } from "@/lib/favorites";
+import { saveFavoritesToDb, type Favorites } from "@/lib/favorites";
 import { requireSession } from "@/lib/session";
 
-export async function saveFavorites(favorites: Favorites): Promise<{ ok: true }> {
+export async function saveFavorites(
+  favorites: Favorites,
+): Promise<{ ok: true; favorites: Favorites } | { ok: false; error: string }> {
   await requireSession();
-  const clean = sanitizeFavorites(favorites);
-  (await cookies()).set(FAVORITES_COOKIE, JSON.stringify(clean), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 400,
-  });
-  revalidatePath("/", "layout");
-  return { ok: true };
+  try {
+    const saved = await saveFavoritesToDb(favorites);
+    revalidatePath("/", "layout");
+    return { ok: true, favorites: saved };
+  } catch (e) {
+    console.error("saveFavorites", e);
+    return { ok: false, error: "Não foi possível salvar no banco de dados. Tente de novo." };
+  }
 }

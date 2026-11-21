@@ -4,7 +4,8 @@ Painel pessoal de League of Legends com dados do OP.GG (via o servidor MCP públ
 
 - **Painel** (`/`): ranque Solo/Flex, favoritos por rota, últimas 10 partidas e mais jogados.
 - **Matchup** (`/matchup`): ranqueia seus favoritos da rota contra o adversário (taxa de vitória no confronto) e/ou com o aliado (sinergia), com estimativa combinada.
-- **Favoritos** (`/favoritos`): campeões favoritos por rota (Top, Mid, ADC, Suporte). Ficam salvos num cookie deste navegador.
+- **Favoritos** (`/favoritos`): campeões favoritos por rota (Top, Mid, ADC, Suporte), salvos no Postgres (Neon, via Vercel Marketplace).
+- **Seletor de campeão**: popup com busca, imagem e filtro por rota (dados de meta por rota do OP.GG).
 - Todo o app fica atrás de usuário e senha (`APP_USERNAME` / `APP_PASSWORD`).
 
 ## Rodar localmente
@@ -22,6 +23,7 @@ npm run dev
 | `APP_USERNAME`, `APP_PASSWORD` | Login do painel |
 | `AUTH_SECRET` | Assina o cookie de sessão (`openssl rand -hex 32`) |
 | `RIOT_GAME_NAME`, `RIOT_TAG_LINE`, `RIOT_REGION` | Conta exibida no painel |
+| `DATABASE_URL` | Postgres (Neon). Criada pela integração; localmente: `vercel env pull` |
 
 ## Como funciona
 
@@ -29,6 +31,7 @@ npm run dev
 - `src/lib/opgg/parse.ts` converte o formato compacto que o OP.GG devolve em objetos.
 - `src/lib/opgg/api.ts` define as consultas, com cache (`unstable_cache`): perfil/partidas 5 min, confrontos e sinergias 6 h, campeões 24 h.
 - `src/lib/matchup.ts` monta o ranking. Estimativa combinada = vitória no confronto + vitória com o aliado − 50%; taxas com menos de 100 partidas não entram.
+- `src/lib/favorites.ts` lê e grava os favoritos na tabela `favorites` (criada automaticamente no primeiro uso).
 - `src/proxy.ts` exige sessão válida em todas as páginas, exceto `/login`.
 
 Limitação: o OP.GG só devolve as 10 duplas mais jogadas de cada campeão, então combinações raras aparecem como “sem dados”.

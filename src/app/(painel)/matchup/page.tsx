@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
-import { ALL_POSITIONS, MY_POSITIONS, POSITION_LABEL, isPosition } from "@/lib/config";
+import { POSITION_LABEL, isPosition } from "@/lib/config";
 import { getDDragonVersion } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
 import { int, pct, wrClass } from "@/lib/format";
 import { DEFAULT_ALLY_POSITION, MIN_SAMPLE, rankFavorites, type FavoriteResult } from "@/lib/matchup";
+import { getPickerData } from "@/lib/picker";
+import { MatchupForm } from "./MatchupForm";
 import { findChampion, getChampions, type Champion, type Position } from "@/lib/opgg/api";
 
 export const metadata = { title: "Matchup · LoL Painel" };
@@ -34,10 +36,11 @@ export default async function MatchupPage({ searchParams }: PageProps<"/matchup"
   const vsName = param(sp.vs);
   const allyName = param(sp.aliado);
 
-  const [champions, version, favorites] = await Promise.all([
+  const [champions, version, favorites, picker] = await Promise.all([
     getChampions(),
     getDDragonVersion(),
     getFavorites(),
+    getPickerData(),
   ]);
   const [opponent, ally] = await Promise.all([
     vsName ? findChampion(vsName) : undefined,
@@ -56,63 +59,16 @@ export default async function MatchupPage({ searchParams }: PageProps<"/matchup"
         </p>
       </div>
 
-      <form method="GET" className="card flex flex-col gap-5 p-5">
-        <datalist id="champions">
-          {champions.map((c) => (
-            <option key={c.id} value={c.name} />
-          ))}
-        </datalist>
-
-        <fieldset>
-          <legend className="mb-2 text-sm text-muted">Sua rota</legend>
-          <div className="flex flex-wrap gap-2">
-            {MY_POSITIONS.map((p) => (
-              <label key={p} className="cursor-pointer">
-                <input type="radio" name="rota" value={p} defaultChecked={p === position} className="peer sr-only" />
-                <span className="chip inline-block peer-checked:border-gold peer-checked:bg-gold/10 peer-checked:text-gold-strong peer-focus-visible:ring-2 peer-focus-visible:ring-gold">
-                  {POSITION_LABEL[p]}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="text-muted">Adversário na rota</span>
-            <input name="vs" list="champions" defaultValue={opponent?.name ?? vsName} placeholder="ex.: Caitlyn" className="input" />
-          </label>
-          <div className="flex flex-col gap-1.5 text-sm">
-            <span className="text-muted">Aliado (opcional)</span>
-            <div className="flex gap-2">
-              <input
-                name="aliado"
-                list="champions"
-                defaultValue={ally?.name ?? allyName}
-                placeholder="ex.: Leona"
-                aria-label="Campeão aliado"
-                className="input"
-              />
-              <select name="rotaAliado" defaultValue={allyPosition} aria-label="Rota do aliado" className="input w-32">
-                {ALL_POSITIONS.filter((p) => p !== position).map((p) => (
-                  <option key={p} value={p}>
-                    {POSITION_LABEL[p]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-muted">
-            Preencha um dos dois — ou os dois para uma estimativa combinada.
-          </p>
-          <button type="submit" className="btn-primary">
-            Comparar
-          </button>
-        </div>
-      </form>
+      <MatchupForm
+        key={`${position}|${opponent?.id}|${ally?.id}|${allyPosition}`}
+        picker={picker}
+        initial={{
+          position,
+          opponent: opponent ? { id: opponent.id, key: opponent.key, name: opponent.name } : null,
+          ally: ally ? { id: ally.id, key: ally.key, name: ally.name } : null,
+          allyPosition,
+        }}
+      />
 
       {(vsName && !opponent) || (allyName && !ally) ? (
         <p className="text-sm text-loss">
@@ -129,7 +85,7 @@ export default async function MatchupPage({ searchParams }: PageProps<"/matchup"
         </div>
       ) : !opponent && !ally ? (
         <div className="card flex flex-wrap items-center gap-3 p-5">
-          <p className="text-sm text-muted">Comparando:</p>
+          <p className="text-sm text-muted">Comparando seus {POSITION_LABEL[position]}:</p>
           {favChamps.map((c) => (
             <ChampIcon key={c.id} version={version} championKey={c.key} name={c.name} size={36} />
           ))}
@@ -336,15 +292,18 @@ function ResultRow({
 
       {opponent && r.vs && (
         <div className="flex flex-wrap gap-1.5 text-xs">
-          {r.vs.laneAdvantage && (
-            <span
-              className={`rounded-full px-2 py-0.5 ${
-                r.vs.laneAdvantage === r.champion.name ? "bg-win/15 text-win" : "bg-loss/15 text-loss"
-              }`}
-            >
-              Vantagem na rota: {r.vs.laneAdvantage}
-            </span>
-          )}
+          {r.vs.laneAdvantage &&
+            (r.vs.laneAdvantage.toUpperCase() === "EVEN" ? (
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-fg">Rota equilibrada</span>
+            ) : (
+              <span
+                className={`rounded-full px-2 py-0.5 ${
+                  r.vs.laneAdvantage === r.champion.name ? "bg-win/15 text-win" : "bg-loss/15 text-loss"
+                }`}
+              >
+                Vantagem na rota: {r.vs.laneAdvantage}
+              </span>
+            ))}
           {style && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-muted">Jogar {style}</span>}
         </div>
       )}
