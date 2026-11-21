@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import { SUMMONER } from "./config";
 
@@ -13,6 +14,14 @@ export class RiotError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * Riot encrypts PUUIDs per API key, so anything holding a PUUID is cached per key.
+ * Only a short hash of the key goes into cache keys.
+ */
+function keyTag() {
+  return createHash("sha256").update(process.env.RIOT_KEY ?? "").digest("hex").slice(0, 10);
 }
 
 export function hasRiotKey() {
@@ -42,16 +51,21 @@ async function riot<T>(path: string, attempt = 0): Promise<T> {
   return (await res.json()) as T;
 }
 
-export const getPuuid = unstable_cache(
-  async (): Promise<string> => {
+const getPuuidForKey = unstable_cache(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- part of the cache key
+  async (_keyTag: string): Promise<string> => {
     const a = await riot<{ puuid: string }>(
       `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(SUMMONER.gameName)}/${encodeURIComponent(SUMMONER.tagLine)}`,
     );
     return a.puuid;
   },
-  ["riot-puuid-v1", SUMMONER.gameName, SUMMONER.tagLine],
+  ["riot-puuid-v2", SUMMONER.gameName, SUMMONER.tagLine],
   { revalidate: MONTH },
 );
+
+export function getPuuid() {
+  return getPuuidForKey(keyTag());
+}
 
 // ---------- Match (only the fields we use) ----------
 
@@ -73,8 +87,9 @@ export type RiotMatchInfo = {
   participants: RiotParticipant[];
 };
 
-const getRiotMatchInfo = unstable_cache(
-  async (matchId: string): Promise<RiotMatchInfo> => {
+const getRiotMatchInfoForKey = unstable_cache(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- part of the cache key
+  async (matchId: string, _keyTag: string): Promise<RiotMatchInfo> => {
     const m = await riot<{ metadata: { matchId: string }; info: RiotMatchInfo }>(`/lol/match/v5/matches/${matchId}`);
     return {
       matchId: m.metadata.matchId,
@@ -92,9 +107,13 @@ const getRiotMatchInfo = unstable_cache(
       })),
     };
   },
-  ["riot-match-info-v1"],
+  ["riot-match-info-v2"],
   { revalidate: MONTH },
 );
+
+function getRiotMatchInfo(matchId: string) {
+  return getRiotMatchInfoForKey(matchId, keyTag());
+}
 
 /**
  * OP.GG's created_at is the game's END (Riot gameCreation + gameDuration), so we search
