@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { ChampionPicker, iconUrl, type PickerData } from "@/components/ChampionPicker";
+import { ChampionPicker, TierBadge, iconUrl, type PickerData } from "@/components/ChampionPicker";
 import { MY_POSITIONS, POSITION_LABEL } from "@/lib/config";
 import type { Favorites } from "@/lib/favorites";
 import type { Position } from "@/lib/opgg/api";
@@ -14,6 +14,11 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
   const [pending, startTransition] = useTransition();
   const byId = useMemo(() => new Map(picker.champions.map((c) => [c.id, c])), [picker.champions]);
   const dirty = JSON.stringify(favorites) !== JSON.stringify(saved);
+  const tierByRole = useMemo(() => {
+    const out = {} as Record<Position, Map<number, number>>;
+    for (const pos of MY_POSITIONS) out[pos] = new Map((picker.roles[pos] ?? []).map((r) => [r.id, r.tier]));
+    return out;
+  }, [picker.roles]);
 
   function add(pos: Position, id: number) {
     setFavorites((f) => (f[pos].includes(id) ? f : { ...f, [pos]: [...f[pos], id] }));
@@ -71,6 +76,16 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
                   <li key={id} className="flex items-center gap-2 rounded-xl bg-surface-2 py-1 pl-1 pr-2">
                     <img src={iconUrl(picker.version, c.key)} alt="" width={32} height={32} className="rounded-lg" />
                     <span className="text-sm">{c.name}</span>
+                    {tierByRole[pos].has(id) ? (
+                      <TierBadge tier={tierByRole[pos].get(id)!} />
+                    ) : (
+                      <span
+                        title="Fora da lista de meta do OP.GG nesta rota"
+                        className="rounded px-1 text-[10px] font-semibold text-muted ring-1 ring-border"
+                      >
+                        –
+                      </span>
+                    )}
                     <div className="flex items-center text-muted">
                       <button
                         type="button"

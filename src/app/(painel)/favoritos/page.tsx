@@ -13,6 +13,10 @@ export default async function FavoritesPage() {
         <p className="mt-1 text-sm text-muted">
           Os campeões de cada rota que entram na comparação da tela de Matchup. Ficam salvos no banco de dados.
         </p>
+        <p className="mt-2 text-xs text-muted">
+          O selo é o tier do campeão naquela rota no meta atual do OP.GG: OP › S › A › B › C. “–” quer dizer que ele
+          está fora da lista de meta da rota.
+        </p>
       </div>
       <FavoritesEditor picker={picker} initial={favorites} />
     </div>

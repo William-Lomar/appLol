@@ -20,7 +20,25 @@ const ROLE_TABS: { value: PickerRole | "all"; label: string }[] = [
   { value: "support", label: "Suporte" },
 ];
 
-const TIER_LABEL: Record<number, string> = { 1: "OP", 2: "S", 3: "A", 4: "B", 5: "C" };
+export const TIER_LABEL: Record<number, string> = { 1: "OP", 2: "S", 3: "A", 4: "B", 5: "C" };
+
+/** OP.GG lane tier badge (1 = OP … 5 = C). */
+export function TierBadge({ tier, className = "" }: { tier: number; className?: string }) {
+  return (
+    <span
+      title={`Tier ${TIER_LABEL[tier] ?? tier} no meta atual`}
+      className={`rounded px-1 text-[10px] font-semibold ${
+        tier <= 2
+          ? "bg-gold text-[#1a1406]"
+          : tier === 3
+            ? "bg-hextech/20 text-hextech ring-1 ring-hextech/40"
+            : "bg-bg text-muted ring-1 ring-border"
+      } ${className}`}
+    >
+      {TIER_LABEL[tier] ?? tier}
+    </span>
+  );
+}
 
 function normalize(s: string) {
   return s
@@ -220,15 +238,7 @@ export function ChampionPicker({
                             className="rounded-lg"
                           />
                           <span className="w-full truncate text-center text-xs">{c.name}</span>
-                          {tier != null && (
-                            <span
-                              className={`absolute right-1 top-1 rounded px-1 text-[10px] font-semibold ${
-                                tier <= 2 ? "bg-gold text-[#1a1406]" : "bg-surface-2 text-muted"
-                              }`}
-                            >
-                              {TIER_LABEL[tier] ?? tier}
-                            </span>
-                          )}
+                          {tier != null && <TierBadge tier={tier} className="absolute right-1 top-1" />}
                           {disabled && (
                             <span className="absolute left-1 top-1 rounded bg-surface-2 px-1 text-[10px] text-muted">✓</span>
                           )}
