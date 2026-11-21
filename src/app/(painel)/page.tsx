@@ -14,7 +14,8 @@ import {
   timeAgo,
   wrClass,
 } from "@/lib/format";
-import { getChampions, getMatches, getProfile, type Champion } from "@/lib/opgg/api";
+import { syncMatches } from "@/lib/matches";
+import { getChampions, getProfile, type Champion } from "@/lib/opgg/api";
 
 export const metadata = { title: "Painel · LoL Painel" };
 
@@ -177,10 +178,10 @@ async function MatchesSection() {
   let matches;
   let maps;
   try {
-    [matches, maps] = await Promise.all([
-      getMatches(SUMMONER.gameName, SUMMONER.tagLine, SUMMONER.region),
-      championMap(),
-    ]);
+    // Also stores new games in the database (never throws on DB errors).
+    const [sync, m] = await Promise.all([syncMatches(), championMap()]);
+    matches = sync.matches.slice(0, 10);
+    maps = m;
   } catch (e) {
     return <SectionError title="Últimas partidas" error={e} />;
   }
@@ -207,8 +208,9 @@ async function MatchesSection() {
           const kda = (p.stats.kill + p.stats.assist) / Math.max(1, p.stats.death);
           const champ = byId.get(p.champion_id);
           const accent = remake ? "border-l-muted" : win ? "border-l-win" : "border-l-loss";
-          return (
-            <li key={m.id} className={`card flex flex-wrap items-center gap-x-4 gap-y-2 border-l-4 p-3 ${accent}`}>
+          const rowClass = `card flex flex-wrap items-center gap-x-4 gap-y-2 border-l-4 p-3 ${accent}`;
+          const content = (
+            <>
               <ChampIcon version={version} championKey={champ?.key} name={p.champion_name} size={44} />
               <div className="min-w-24">
                 <p className={`text-sm font-semibold ${remake ? "text-muted" : win ? "text-win" : "text-loss"}`}>
@@ -236,13 +238,14 @@ async function MatchesSection() {
               </div>
               <div className="ml-auto flex gap-1">
                 {p.items
-                  .filter((id) => id > 0)
-                  .map((id, i) => (
+                  .map((id, i) => ({ id, name: p.items_names[i] ?? "" }))
+                  .filter((x) => x.id > 0)
+                  .map(({ id, name }, i) => (
                     <img
                       key={`${id}-${i}`}
                       src={itemIconUrl(version, id)}
-                      alt={p.items_names[i] ?? ""}
-                      title={p.items_names[i] ?? ""}
+                      alt={name}
+                      title={name}
                       width={26}
                       height={26}
                       loading="lazy"
@@ -252,6 +255,21 @@ async function MatchesSection() {
               </div>
               {!remake && p.stats.op_score_rank === 1 && (
                 <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold-strong">MVP</span>
+              )}
+            </>
+          );
+          return (
+            <li key={m.id}>
+              {remake ? (
+                <div className={rowClass}>{content}</div>
+              ) : (
+                <Link
+                  href={`/partidas/${encodeURIComponent(m.id)}`}
+                  className={`${rowClass} transition-colors hover:border-gold/60`}
+                  title="Ver partida e análise"
+                >
+                  {content}
+                </Link>
               )}
             </li>
           );

@@ -2,13 +2,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
 import { POSITION_LABEL, isPosition } from "@/lib/config";
-import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
+import { getDDragonVersion, getRunes, itemIconUrl, type RuneInfo } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
 import { int, pct, wrClass } from "@/lib/format";
 import { DEFAULT_ALLY_POSITION, MIN_SAMPLE, rankFavorites, type FavoriteResult } from "@/lib/matchup";
 import { getPickerData } from "@/lib/picker";
 import { MatchupForm } from "./MatchupForm";
-import { findChampion, getChampions, type BuildSet, type Champion, type Position } from "@/lib/opgg/api";
+import { findChampion, getChampions, type BuildSet, type Champion, type Position, type RunePage } from "@/lib/opgg/api";
 
 export const metadata = { title: "Matchup · LoL Painel" };
 
@@ -135,7 +135,10 @@ async function Results({
   allyPosition: Position;
   version: string;
 }) {
-  const { results, allyTop } = await rankFavorites({ position, favorites, opponent, ally, allyPosition });
+  const [{ results, allyTop }, runes] = await Promise.all([
+    rankFavorites({ position, favorites, opponent, ally, allyPosition }),
+    getRunes().catch(() => ({}) as Record<number, RuneInfo>),
+  ]);
   const champs = await getChampions();
   const champById = new Map(champs.map((c) => [c.id, c]));
   const favIds = new Set(favorites.map((c) => c.id));
@@ -186,7 +189,15 @@ async function Results({
 
       <ol className="flex flex-col gap-3">
         {results.map((r, i) => (
-          <ResultRow key={r.champion.id} r={r} rank={i + 1} version={version} opponent={opponent} ally={ally} />
+          <ResultRow
+            key={r.champion.id}
+            r={r}
+            rank={i + 1}
+            version={version}
+            opponent={opponent}
+            ally={ally}
+            runes={runes}
+          />
         ))}
       </ol>
 
@@ -238,12 +249,14 @@ function ResultRow({
   version,
   opponent,
   ally,
+  runes,
 }: {
   r: FavoriteResult;
   rank: number;
   version: string;
   opponent: Champion | null;
   ally: Champion | null;
+  runes: Record<number, RuneInfo>;
 }) {
   const vsLow = r.vs && r.vs.play < MIN_SAMPLE;
   const synLow = r.synergy && r.synergy.play < MIN_SAMPLE;
@@ -313,14 +326,68 @@ function ResultRow({
         <p className={`text-2xl font-semibold ${wrClass(r.score)}`}>{pct(r.score)}</p>
       </div>
 
-      {r.vs && (r.vs.build.starter || r.vs.build.core || r.vs.build.boots) ? (
+      {r.vs && (r.vs.runes || r.vs.build.starter || r.vs.build.core || r.vs.build.boots) ? (
         <div className="flex w-full flex-wrap items-end gap-x-6 gap-y-3 border-t border-border pt-3">
+          {r.vs.runes && <RunesGroup page={r.vs.runes} runes={runes} />}
           <BuildGroup label="Iniciais" set={r.vs.build.starter} version={version} />
           <BuildGroup label="Build principal" set={r.vs.build.core} version={version} arrows />
           <BuildGroup label="Botas" set={r.vs.build.boots} version={version} />
         </div>
       ) : null}
     </li>
+  );
+}
+
+function RuneIcon({ id, runes, size, className = "" }: { id: number; runes: Record<number, RuneInfo>; size: number; className?: string }) {
+  const info = runes[id];
+  if (!info) return null;
+  return (
+    <img
+      src={info.icon}
+      alt={info.name}
+      title={info.name}
+      width={size}
+      height={size}
+      loading="lazy"
+      className={`rounded-full ${className}`}
+    />
+  );
+}
+
+function RunesGroup({ page, runes }: { page: RunePage; runes: Record<number, RuneInfo> }) {
+  const wr = page.play ? page.win / page.play : null;
+  const [keystone, ...primary] = page.primaryRuneIds;
+  return (
+    <div>
+      <p className="mb-1.5 text-xs text-muted">
+        Runas{" "}
+        <span className={wrClass(wr)} title={`${int(page.play)} partidas no confronto`}>
+          {pct(wr, 0)}
+        </span>
+      </p>
+      <div className="flex items-center gap-2">
+        <RuneIcon id={keystone} runes={runes} size={36} className="bg-black/40 ring-1 ring-gold/50" />
+        <div className="flex items-center gap-1">
+          <RuneIcon id={page.primaryPageId} runes={runes} size={18} className="opacity-80" />
+          {primary.map((id) => (
+            <RuneIcon key={id} id={id} runes={runes} size={26} className="bg-black/30" />
+          ))}
+        </div>
+        <span aria-hidden className="h-6 w-px bg-border" />
+        <div className="flex items-center gap-1">
+          <RuneIcon id={page.secondaryPageId} runes={runes} size={18} className="opacity-80" />
+          {page.secondaryRuneIds.map((id) => (
+            <RuneIcon key={id} id={id} runes={runes} size={26} className="bg-black/30" />
+          ))}
+        </div>
+        <span aria-hidden className="h-6 w-px bg-border" />
+        <div className="flex items-center gap-0.5">
+          {page.statModIds.map((id, i) => (
+            <RuneIcon key={`${id}-${i}`} id={id} runes={runes} size={18} className="bg-black/40 p-0.5" />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 

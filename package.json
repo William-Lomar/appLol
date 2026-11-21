@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "analise": "node --env-file=.env.local scripts/analise.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
@@ -14,6 +15,7 @@
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-markdown": "^10.1.0",
     "server-only": "^0.0.1"
   },
   "devDependencies": {

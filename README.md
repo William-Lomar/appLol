@@ -5,6 +5,7 @@ Painel pessoal de League of Legends com dados do OP.GG (via o servidor MCP públ
 - **Painel** (`/`): ranque Solo/Flex, favoritos por rota, últimas 10 partidas e mais jogados.
 - **Matchup** (`/matchup`): ranqueia seus favoritos da rota contra o adversário (taxa de vitória no confronto) e/ou com o aliado (sinergia), com estimativa combinada.
 - **Favoritos** (`/favoritos`): campeões favoritos por rota (Top, Mid, ADC, Suporte), salvos no Postgres (Neon, via Vercel Marketplace).
+- **Partidas** (`/partidas`): histórico salvo no banco (tabela `matches`) com o campo `analise` em Markdown; cada partida tem uma página de detalhe para revisar a análise. Partidas novas são gravadas ao abrir o Painel ou Partidas.
 - **Seletor de campeão**: popup com busca, imagem e filtro por rota (dados de meta por rota do OP.GG).
 - Todo o app fica atrás de usuário e senha (`APP_USERNAME` / `APP_PASSWORD`).
 
@@ -33,5 +34,14 @@ npm run dev
 - `src/lib/matchup.ts` monta o ranking. Estimativa combinada = vitória no confronto + vitória com o aliado − 50%; taxas com menos de 100 partidas não entram.
 - `src/lib/favorites.ts` lê e grava os favoritos na tabela `favorites` (criada automaticamente no primeiro uso).
 - `src/proxy.ts` exige sessão válida em todas as páginas, exceto `/login`.
+
+## Análises
+
+```bash
+npm run analise -- list 15             # partidas salvas (com o ID)
+npm run analise -- set <id> analise.md  # grava a análise (Markdown)
+npm run analise -- get <id>
+npm run analise -- clear <id>
+```
 
 Limitação: o OP.GG só devolve as 10 duplas mais jogadas de cada campeão, então combinações raras aparecem como “sem dados”.

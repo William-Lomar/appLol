@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChampIcon } from "@/components/ChampIcon";
+import { Markdown } from "@/components/Markdown";
+import { POSITION_LABEL } from "@/lib/config";
+import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
+import { QUEUE_LABEL, dateTimeBR, duration, int } from "@/lib/format";
+import { getStoredMatch } from "@/lib/matches";
+import { getChampions } from "@/lib/opgg/api";
+
+export const metadata = { title: "Partida · LoL Painel" };
+
+export default async function MatchPage({ params }: PageProps<"/partidas/[id]">) {
+  const { id } = await params;
+  const match = await getStoredMatch(decodeURIComponent(id));
+  if (!match) notFound();
+
+  const [champions, version] = await Promise.all([getChampions(), getDDragonVersion()]);
+  const champ = champions.find((c) => c.id === match.champion_id);
+  const win = match.result === "WIN";
+  const minutes = match.duration_s / 60;
+  const kda = (match.kills + match.assists) / Math.max(1, match.deaths);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Link href="/partidas" className="text-sm text-muted hover:text-gold-strong">
+        ← Partidas
+      </Link>
+
+      <section className={`card flex flex-col gap-5 border-l-4 p-5 ${win ? "border-l-win" : "border-l-loss"}`}>
+        <div className="flex flex-wrap items-center gap-4">
+          <ChampIcon version={version} championKey={champ?.key} name={match.champion_name} size={64} />
+          <div>
+            <p className={`text-sm font-semibold ${win ? "text-win" : "text-loss"}`}>{win ? "Vitória" : "Derrota"}</p>
+            <h1 className="text-2xl font-semibold">{match.champion_name}</h1>
+            <p className="text-sm text-muted">
+              {QUEUE_LABEL[match.game_type] ?? match.game_type}
+              {match.position &&
+                ` · ${POSITION_LABEL[match.position.toLowerCase() as keyof typeof POSITION_LABEL] ?? match.position}`}{" "}
+              · {dateTimeBR(match.played_at)} · {duration(match.duration_s)}
+            </p>
+          </div>
+          {match.op_score_rank === 1 && (
+            <span className="ml-auto rounded-full bg-gold/15 px-3 py-1 text-sm font-semibold text-gold-strong">MVP</span>
+          )}
+        </div>
+
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <Stat label="KDA" value={`${match.kills} / ${match.deaths} / ${match.assists}`} detail={`${kda.toFixed(2).replace(".", ",")} KDA`} />
+          <Stat label="CS" value={String(match.cs)} detail={`${(match.cs / minutes).toFixed(1).replace(".", ",")}/min`} />
+          <Stat label="Dano em campeões" value={int(match.damage)} detail={`${int(Math.round(match.damage / minutes))}/min`} />
+          {match.gold != null && (
+            <Stat label="Ouro" value={int(match.gold)} detail={`${int(Math.round(match.gold / minutes))}/min`} />
+          )}
+          {match.wards_placed != null && <Stat label="Sentinelas" value={String(match.wards_placed)} detail="colocadas" />}
+          {match.op_score_rank != null && <Stat label="OP Score" value={`${match.op_score_rank}º`} detail="no jogo" />}
+        </dl>
+
+        {match.items.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {match.items
+              .map((itemId, i) => ({ itemId, name: match.items_names[i] ?? "" }))
+              .filter((x) => x.itemId > 0)
+              .map((x, i) => (
+                <img
+                  key={`${x.itemId}-${i}`}
+                  src={itemIconUrl(version, x.itemId)}
+                  alt={x.name}
+                  title={x.name}
+                  width={36}
+                  height={36}
+                  className="rounded-md ring-1 ring-border"
+                />
+              ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card p-5">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Análise</h2>
+          {match.analise_updated_at && (
+            <span className="text-xs text-muted">Atualizada em {dateTimeBR(match.analise_updated_at)}</span>
+          )}
+        </div>
+        {match.analise?.trim() ? (
+          <Markdown>{match.analise}</Markdown>
+        ) : (
+          <p className="text-sm text-muted">
+            Ainda sem análise. Peça ao Claude para analisar esta partida (ID <code className="text-fg">{match.id}</code>) e
+            salvar aqui.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return (
+    <div className="rounded-xl bg-surface-2 px-3 py-2">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="font-semibold">{value}</dd>
+      <dd className="text-xs text-muted">{detail}</dd>
+    </div>
+  );
+}

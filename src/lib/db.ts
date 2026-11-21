@@ -14,17 +14,46 @@ export function getSql() {
   return sql;
 }
 
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS favorites (
+     username   text PRIMARY KEY,
+     data       jsonb NOT NULL,
+     updated_at timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS matches (
+     id                  text PRIMARY KEY,
+     username            text NOT NULL,
+     played_at           timestamptz NOT NULL,
+     game_type           text NOT NULL,
+     duration_s          integer NOT NULL,
+     champion_id         integer NOT NULL,
+     champion_name       text NOT NULL,
+     position            text,
+     result              text NOT NULL,
+     kills               integer NOT NULL,
+     deaths              integer NOT NULL,
+     assists             integer NOT NULL,
+     cs                  integer NOT NULL,
+     damage              integer NOT NULL,
+     gold                integer,
+     wards_placed        integer,
+     op_score_rank       integer,
+     items               integer[] NOT NULL DEFAULT '{}',
+     items_names         text[] NOT NULL DEFAULT '{}',
+     analise             text,
+     analise_updated_at  timestamptz,
+     created_at          timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS matches_user_played_idx ON matches (username, played_at DESC)`,
+];
+
 /** Creates the schema on first use (idempotent). */
 export function ensureSchema() {
   if (!ready) {
     const db = getSql();
-    ready = db`
-      CREATE TABLE IF NOT EXISTS favorites (
-        username   text PRIMARY KEY,
-        data       jsonb NOT NULL,
-        updated_at timestamptz NOT NULL DEFAULT now()
-      )
-    `.then(() => undefined);
+    ready = (async () => {
+      for (const stmt of SCHEMA) await db.query(stmt);
+    })();
     ready.catch(() => {
       ready = null; // retry on the next request
     });

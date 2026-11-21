@@ -25,3 +25,43 @@ export function championIconUrl(version: string, key: string) {
 export function itemIconUrl(version: string, id: number) {
   return `https://ddragon.leagueoflegends.com/cdn/${version}/img/item/${id}.png`;
 }
+
+export type RuneInfo = { name: string; icon: string };
+
+/** Rune trees and runes by id, with pt_BR names and full icon URLs. */
+export const getRunes = unstable_cache(
+  async (): Promise<Record<number, RuneInfo>> => {
+    const version = await getDDragonVersion();
+    const res = await fetch(
+      `https://ddragon.leagueoflegends.com/cdn/${version}/data/pt_BR/runesReforged.json`,
+      { cache: "no-store", signal: AbortSignal.timeout(10_000) },
+    );
+    type Tree = {
+      id: number;
+      name: string;
+      icon: string;
+      slots: { runes: { id: number; name: string; icon: string }[] }[];
+    };
+    const trees = (await res.json()) as Tree[];
+    const out: Record<number, RuneInfo> = {};
+    const url = (p: string) => `https://ddragon.leagueoflegends.com/cdn/img/${p}`;
+    for (const t of trees) {
+      out[t.id] = { name: t.name, icon: url(t.icon) };
+      for (const slot of t.slots) for (const r of slot.runes) out[r.id] = { name: r.name, icon: url(r.icon) };
+    }
+    const shard = (file: string) =>
+      `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/perk-images/statmods/${file}.png`;
+    Object.assign(out, {
+      5001: { name: "Vida crescente", icon: shard("statmodshealthscalingicon") },
+      5005: { name: "Velocidade de ataque", icon: shard("statmodsattackspeedicon") },
+      5007: { name: "Aceleração de habilidade", icon: shard("statmodscdrscalingicon") },
+      5008: { name: "Força adaptativa", icon: shard("statmodsadaptiveforceicon") },
+      5010: { name: "Velocidade de movimento", icon: shard("statmodsmovementspeedicon") },
+      5011: { name: "Vida", icon: shard("statmodshealthplusicon") },
+      5013: { name: "Tenacidade e resistência a lentidão", icon: shard("statmodstenacityicon") },
+    } satisfies Record<number, RuneInfo>);
+    return out;
+  },
+  ["ddragon-runes-v1"],
+  { revalidate: 60 * 60 * 12 },
+);

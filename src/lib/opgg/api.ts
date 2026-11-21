@@ -119,6 +119,8 @@ export type Match = {
       neutral_minion_kill: number;
       total_damage_dealt_to_champions: number;
       op_score_rank: number;
+      gold_earned: number;
+      ward_place: number;
     };
   }[];
 };
@@ -129,17 +131,17 @@ export const getMatches = unstable_cache(
       game_name: gameName,
       tag_line: tagLine,
       region,
-      limit: 10,
+      limit: 20,
       lang: "pt_BR",
       desired_output_fields: [
         "data.game_history[].{id,created_at,game_type,game_length_second}",
         "data.game_history[].participants[].{champion_id,champion_name,position,items[],items_names[]}",
-        "data.game_history[].participants[].stats.{kill,death,assist,result,minion_kill,neutral_minion_kill,total_damage_dealt_to_champions,op_score_rank}",
+        "data.game_history[].participants[].stats.{kill,death,assist,result,minion_kill,neutral_minion_kill,total_damage_dealt_to_champions,op_score_rank,gold_earned,ward_place}",
       ],
     });
     return r.data.game_history ?? [];
   },
-  ["opgg-matches-v1"],
+  ["opgg-matches-v2"],
   { revalidate: 60 * 5 },
 );
 
@@ -157,6 +159,17 @@ export type LaneMatchup = {
   playStyle: string | null;
   tip: string | null;
   build: MatchupBuild;
+  runes: RunePage | null;
+};
+
+export type RunePage = {
+  primaryPageId: number;
+  primaryRuneIds: number[];
+  secondaryPageId: number;
+  secondaryRuneIds: number[];
+  statModIds: number[];
+  play: number;
+  win: number;
 };
 
 export type BuildSet = { items: { id: number; name: string }[]; play: number; win: number };
@@ -183,6 +196,15 @@ type GuideJson = {
     core_items?: RawBuildSet[];
     boots?: RawBuildSet[];
     starter_items?: RawBuildSet[];
+    runes?: {
+      primary_page_id: number;
+      primary_rune_ids: number[];
+      secondary_page_id: number;
+      secondary_rune_ids: number[];
+      stat_mod_ids: number[];
+      play: number;
+      win: number;
+    }[];
     opponent_champion_tip?: string;
     lane_advantage_champion?: string;
     lane_solo_kill_advantage_champion?: string;
@@ -221,9 +243,20 @@ export const getLaneMatchup = unstable_cache(
         core: toBuildSet(d.core_items),
         boots: toBuildSet(d.boots),
       },
+      runes: d.runes?.[0]
+        ? {
+            primaryPageId: d.runes[0].primary_page_id,
+            primaryRuneIds: d.runes[0].primary_rune_ids ?? [],
+            secondaryPageId: d.runes[0].secondary_page_id,
+            secondaryRuneIds: d.runes[0].secondary_rune_ids ?? [],
+            statModIds: d.runes[0].stat_mod_ids ?? [],
+            play: d.runes[0].play,
+            win: d.runes[0].win,
+          }
+        : null,
     };
   },
-  ["opgg-lane-matchup-v2"],
+  ["opgg-lane-matchup-v3"],
   { revalidate: 60 * 60 * 6 },
 );
 
