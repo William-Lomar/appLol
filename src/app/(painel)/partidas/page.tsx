@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChampIcon } from "@/components/ChampIcon";
+import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
 import { POSITION_LABEL, opggMatchUrl } from "@/lib/config";
 import { getDDragonVersion } from "@/lib/ddragon";
@@ -139,8 +140,9 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                 >
                   <ChampIcon version={version} championKey={byId.get(m.champion_id)?.key} name={m.champion_name} size={44} />
                   <div className="min-w-0 flex-1 sm:min-w-28 sm:flex-none">
-                    <p className={`truncate text-sm font-semibold ${win ? "text-win" : "text-loss"}`}>
-                      {m.champion_name}
+                    <p className={`flex items-center gap-1.5 text-sm font-semibold ${win ? "text-win" : "text-loss"}`}>
+                      <span className="truncate">{m.champion_name}</span>
+                      <MatchBadge badge={m.badge} />
                     </p>
                     <p className="truncate text-xs text-muted">
                       {win ? "Vitória" : "Derrota"} · {QUEUE_LABEL[m.game_type] ?? m.game_type}

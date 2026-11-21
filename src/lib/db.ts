@@ -46,6 +46,9 @@ const SCHEMA = [
    )`,
   `CREATE INDEX IF NOT EXISTS matches_user_played_idx ON matches (username, played_at DESC)`,
   `ALTER TABLE matches ADD COLUMN IF NOT EXISTS op_score real`,
+  // OP.GG-style tag: 'MVP' (best OP Score of the winning team) or 'ACE' (best of the losing team).
+  `ALTER TABLE matches ADD COLUMN IF NOT EXISTS badge text`,
+  `ALTER TABLE matches ADD COLUMN IF NOT EXISTS badge_checked_at timestamptz`,
 ];
 
 /** Creates the schema on first use (idempotent). */

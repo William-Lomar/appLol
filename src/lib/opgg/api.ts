@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { SUMMONER } from "../config";
 import { callOpgg } from "./client";
 
 export type Position = "top" | "mid" | "adc" | "support" | "jungle";
@@ -339,4 +340,38 @@ export const getLaneMeta = unstable_cache(
   },
   ["opgg-lane-meta-v1"],
   { revalidate: 60 * 60 * 12 },
+);
+
+// ---------- Game detail (all 10 players) ----------
+
+export type DetailParticipant = {
+  is_target: boolean | null;
+  team_key: string;
+  summoner: { game_name: string; tagline: string } | null;
+  stats: { op_score: number | null; op_score_rank: number | null; result: string };
+};
+
+/** A finished game never changes, so its detail is cached for a long time. */
+export const getGameDetailScores = unstable_cache(
+  async (gameId: string, createdAt: string): Promise<DetailParticipant[]> => {
+    const r = await callOpgg<{ data: { game_detail: { teams: { participants: DetailParticipant[] }[] } } }>(
+      "lol_get_summoner_game_detail",
+      {
+        region: SUMMONER.region,
+        game_id: gameId,
+        created_at: createdAt,
+        // focus_riot_id is what makes OP.GG flag our row with is_target.
+        focus_riot_id: `${SUMMONER.gameName}#${SUMMONER.tagLine}`,
+        lang: "en_US",
+        desired_output_fields: [
+          "data.game_detail.teams[].participants[].{is_target,team_key}",
+          "data.game_detail.teams[].participants[].summoner.{game_name,tagline}",
+          "data.game_detail.teams[].participants[].stats.{op_score,op_score_rank,result}",
+        ],
+      },
+    );
+    return (r.data?.game_detail?.teams ?? []).flatMap((t) => t.participants ?? []);
+  },
+  ["opgg-game-detail-scores-v2"],
+  { revalidate: 60 * 60 * 24 * 30 },
 );

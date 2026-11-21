@@ -1,7 +1,30 @@
 import "server-only";
 import { SUMMONER } from "./config";
 import { ensureSchema, getSql } from "./db";
-import { getMatches, type Match } from "./opgg/api";
+import { getGameDetailScores, getMatches, type DetailParticipant, type Match } from "./opgg/api";
+
+export type Badge = "MVP" | "ACE";
+
+/**
+ * OP.GG's rule: MVP is the best OP Score of the winning team, ACE the best of the losing team.
+ * Returns null when the target is not the best of their team.
+ */
+export function badgeFromDetail(players: DetailParticipant[]): Badge | null | undefined {
+  const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
+  const me =
+    players.find((p) => p.is_target) ??
+    players.find(
+      (p) =>
+        norm(p.summoner?.game_name) === norm(SUMMONER.gameName) &&
+        norm(p.summoner?.tagline) === norm(SUMMONER.tagLine),
+    );
+  // undefined = could not tell (try again later); null = not the best of the team.
+  if (!me || me.stats.op_score == null) return undefined;
+  const team = players.filter((p) => p.team_key === me.team_key);
+  const best = Math.max(...team.map((p) => p.stats.op_score ?? -Infinity));
+  if (me.stats.op_score < best) return null;
+  return me.stats.result === "WIN" ? "MVP" : "ACE";
+}
 
 export type StoredMatch = {
   id: string;
@@ -21,6 +44,7 @@ export type StoredMatch = {
   wards_placed: number | null;
   op_score_rank: number | null;
   op_score: number | null;
+  badge: Badge | null;
   items: number[];
   items_names: string[];
   analise: string | null;
@@ -91,11 +115,63 @@ export async function storeMatches(matches: Match[]): Promise<number> {
   return inserted.length; // new rows plus backfilled scores
 }
 
-/** Fetches recent matches from OP.GG and stores the new ones. Never throws. */
+/**
+ * Sets MVP/ACE on stored matches not checked yet. Being 1st of the whole game settles it
+ * without another call; otherwise the game detail (all 10 players) is fetched once.
+ */
+export async function fillBadges(limit = 20): Promise<number> {
+  await ensureSchema();
+  const sql = getSql();
+  const pending = (await sql`
+    SELECT id, played_at, result, op_score_rank FROM matches
+    WHERE username = ${owner()} AND badge_checked_at IS NULL
+    ORDER BY played_at DESC LIMIT ${limit}
+  `) as { id: string; played_at: string; result: string; op_score_rank: number | null }[];
+
+  let done = 0;
+  const queue = [...pending];
+  async function worker() {
+    for (let m = queue.shift(); m; m = queue.shift()) {
+      try {
+        let badge: Badge | null | undefined;
+        if (m.op_score_rank === 1) {
+          badge = m.result === "WIN" ? "MVP" : "ACE";
+        } else {
+          badge = badgeFromDetail(await getGameDetailScores(m.id, new Date(m.played_at).toISOString()));
+        }
+        if (badge === undefined) {
+          console.warn("fillBadges: player not found in game detail", m.id);
+          continue;
+        }
+        await sql`UPDATE matches SET badge = ${badge}, badge_checked_at = now() WHERE id = ${m.id}`;
+        done++;
+      } catch (e) {
+        console.error("fillBadges", m.id, e); // retried on the next sync
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return done;
+}
+
+/** Badges for the given match ids (only those already checked). */
+export async function getBadges(ids: string[]): Promise<Map<string, Badge>> {
+  if (!ids.length) return new Map();
+  await ensureSchema();
+  const sql = getSql();
+  const rows = (await sql`
+    SELECT id, badge FROM matches WHERE username = ${owner()} AND id = ANY(${ids}) AND badge IS NOT NULL
+  `) as { id: string; badge: Badge }[];
+  return new Map(rows.map((r) => [r.id, r.badge]));
+}
+
+/** Fetches recent matches from OP.GG, stores the new ones and tags them. Never throws on DB errors. */
 export async function syncMatches(): Promise<{ matches: Match[]; stored: number; error?: string }> {
   const matches = await getMatches(SUMMONER.gameName, SUMMONER.tagLine, SUMMONER.region);
   try {
-    return { matches, stored: await storeMatches(matches) };
+    const stored = await storeMatches(matches);
+    await fillBadges();
+    return { matches, stored };
   } catch (e) {
     console.error("syncMatches", e);
     return { matches, stored: 0, error: e instanceof Error ? e.message : String(e) };
@@ -107,7 +183,7 @@ export async function listStoredMatches(limit = 200): Promise<StoredMatch[]> {
   const sql = getSql();
   return (await sql`
     SELECT id, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, items, items_names,
+           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, items, items_names,
            analise, analise_updated_at
     FROM matches
     WHERE username = ${owner()}
@@ -121,7 +197,7 @@ export async function getStoredMatch(id: string): Promise<StoredMatch | null> {
   const sql = getSql();
   const rows = (await sql`
     SELECT id, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, items, items_names,
+           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, items, items_names,
            analise, analise_updated_at
     FROM matches
     WHERE username = ${owner()} AND id = ${id}

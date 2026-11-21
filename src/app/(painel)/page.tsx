@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
+import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
 import { MY_POSITIONS, POSITION_LABEL, SUMMONER, opggMatchUrl, opggProfileUrl } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
@@ -17,7 +18,7 @@ import {
   timeAgo,
   wrClass,
 } from "@/lib/format";
-import { syncMatches } from "@/lib/matches";
+import { getBadges, syncMatches, type Badge } from "@/lib/matches";
 import { getChampions, getProfile, type Champion } from "@/lib/opgg/api";
 
 export const metadata = { title: "Painel · LoL Painel" };
@@ -178,12 +179,14 @@ async function FavoritesSection() {
 }
 
 async function MatchesSection() {
+  let badges = new Map<string, Badge>();
   let matches;
   let maps;
   try {
     // Also stores new games in the database (never throws on DB errors).
     const [sync, m] = await Promise.all([syncMatches(), championMap()]);
     matches = sync.matches.slice(0, 10);
+    badges = await getBadges(matches.map((x) => x.id)).catch(() => new Map());
     maps = m;
   } catch (e) {
     return <SectionError title="Últimas partidas" error={e} />;
@@ -220,8 +223,11 @@ async function MatchesSection() {
             <>
               <ChampIcon version={version} championKey={champ?.key} name={p.champion_name} size={44} />
               <div className="min-w-0 flex-1 sm:min-w-24 sm:flex-none">
-                <p className={`text-sm font-semibold ${remake ? "text-muted" : win ? "text-win" : "text-loss"}`}>
+                <p
+                  className={`flex items-center gap-1.5 text-sm font-semibold ${remake ? "text-muted" : win ? "text-win" : "text-loss"}`}
+                >
                   {remake ? "Remake" : win ? "Vitória" : "Derrota"}
+                  {!remake && <MatchBadge badge={badges.get(m.id) ?? (p.stats.op_score_rank === 1 ? (win ? "MVP" : "ACE") : null)} />}
                 </p>
                 <p className="truncate text-xs text-muted" title={dateTimeBR(m.created_at)}>
                   {QUEUE_LABEL[m.game_type] ?? m.game_type} · {timeAgo(m.created_at)}
@@ -271,9 +277,6 @@ async function MatchesSection() {
                     />
                   ))}
               </div>
-              {!remake && p.stats.op_score_rank === 1 && (
-                <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold-strong">MVP</span>
-              )}
             </>
           );
           return (

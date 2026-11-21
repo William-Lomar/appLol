@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChampIcon } from "@/components/ChampIcon";
 import { Markdown } from "@/components/Markdown";
+import { MatchBadge } from "@/components/MatchBadge";
 import { POSITION_LABEL, opggMatchUrl } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, int, opScore } from "@/lib/format";
@@ -50,8 +51,10 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
               · {dateTimeBR(match.played_at)} · {duration(match.duration_s)}
             </p>
           </div>
-          {match.op_score_rank === 1 && (
-            <span className="ml-auto rounded-full bg-gold/15 px-3 py-1 text-sm font-semibold text-gold-strong">MVP</span>
+          {match.badge && (
+            <div className="ml-auto">
+              <MatchBadge badge={match.badge} size="md" />
+            </div>
           )}
         </div>
 
