@@ -156,8 +156,23 @@ export type LaneMatchup = {
   soloKillAdvantage: string | null;
   playStyle: string | null;
   tip: string | null;
-  coreItems: string[];
+  build: MatchupBuild;
 };
+
+export type BuildSet = { items: { id: number; name: string }[]; play: number; win: number };
+export type MatchupBuild = { starter: BuildSet | null; core: BuildSet | null; boots: BuildSet | null };
+
+type RawBuildSet = { ids: number[]; ids_names: string[]; play: number; win: number };
+
+function toBuildSet(raw: RawBuildSet[] | undefined): BuildSet | null {
+  const top = raw?.[0];
+  if (!top?.ids?.length) return null;
+  return {
+    items: top.ids.map((id, i) => ({ id, name: top.ids_names?.[i] ?? "" })),
+    play: top.play,
+    win: top.win,
+  };
+}
 
 type GuideJson = {
   data: {
@@ -165,7 +180,9 @@ type GuideJson = {
       positions?: { name: string; stats: { win_rate: number } }[];
     };
     counters?: { champion_id: number; play: number; win: number }[];
-    core_items?: { ids_names: string[]; play: number }[];
+    core_items?: RawBuildSet[];
+    boots?: RawBuildSet[];
+    starter_items?: RawBuildSet[];
     opponent_champion_tip?: string;
     lane_advantage_champion?: string;
     lane_solo_kill_advantage_champion?: string;
@@ -199,10 +216,14 @@ export const getLaneMatchup = unstable_cache(
       soloKillAdvantage: d.lane_solo_kill_advantage_champion ?? null,
       playStyle: d.recommended_play_style ?? null,
       tip: d.opponent_champion_tip ?? null,
-      coreItems: d.core_items?.[0]?.ids_names ?? [],
+      build: {
+        starter: toBuildSet(d.starter_items),
+        core: toBuildSet(d.core_items),
+        boots: toBuildSet(d.boots),
+      },
     };
   },
-  ["opgg-lane-matchup-v1"],
+  ["opgg-lane-matchup-v2"],
   { revalidate: 60 * 60 * 6 },
 );
 

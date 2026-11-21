@@ -2,13 +2,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
 import { POSITION_LABEL, isPosition } from "@/lib/config";
-import { getDDragonVersion } from "@/lib/ddragon";
+import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
 import { int, pct, wrClass } from "@/lib/format";
 import { DEFAULT_ALLY_POSITION, MIN_SAMPLE, rankFavorites, type FavoriteResult } from "@/lib/matchup";
 import { getPickerData } from "@/lib/picker";
 import { MatchupForm } from "./MatchupForm";
-import { findChampion, getChampions, type Champion, type Position } from "@/lib/opgg/api";
+import { findChampion, getChampions, type BuildSet, type Champion, type Position } from "@/lib/opgg/api";
 
 export const metadata = { title: "Matchup · LoL Painel" };
 
@@ -313,12 +313,59 @@ function ResultRow({
         <p className={`text-2xl font-semibold ${wrClass(r.score)}`}>{pct(r.score)}</p>
       </div>
 
-      {r.vs?.coreItems.length ? (
-        <p className="w-full text-xs text-muted">
-          Build mais usada no confronto: <span className="text-fg">{r.vs.coreItems.join(" → ")}</span>
-        </p>
+      {r.vs && (r.vs.build.starter || r.vs.build.core || r.vs.build.boots) ? (
+        <div className="flex w-full flex-wrap items-end gap-x-6 gap-y-3 border-t border-border pt-3">
+          <BuildGroup label="Iniciais" set={r.vs.build.starter} version={version} />
+          <BuildGroup label="Build principal" set={r.vs.build.core} version={version} arrows />
+          <BuildGroup label="Botas" set={r.vs.build.boots} version={version} />
+        </div>
       ) : null}
     </li>
+  );
+}
+
+function BuildGroup({
+  label,
+  set,
+  version,
+  arrows = false,
+}: {
+  label: string;
+  set: BuildSet | null;
+  version: string;
+  arrows?: boolean;
+}) {
+  if (!set) return null;
+  const wr = set.play ? set.win / set.play : null;
+  return (
+    <div>
+      <p className="mb-1.5 text-xs text-muted">
+        {label}{" "}
+        <span className={wrClass(wr)} title={`${int(set.play)} partidas no confronto`}>
+          {pct(wr, 0)}
+        </span>
+      </p>
+      <div className="flex items-center gap-1">
+        {set.items.map((item, i) => (
+          <span key={`${item.id}-${i}`} className="flex items-center gap-1">
+            {arrows && i > 0 && (
+              <span aria-hidden className="text-xs text-muted">
+                ›
+              </span>
+            )}
+            <img
+              src={itemIconUrl(version, item.id)}
+              alt={item.name}
+              title={item.name}
+              width={32}
+              height={32}
+              loading="lazy"
+              className="rounded-md ring-1 ring-border"
+            />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
