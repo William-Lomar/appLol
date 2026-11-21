@@ -1,0 +1,237 @@
+import "server-only";
+import { unstable_cache } from "next/cache";
+import { callOpgg } from "./client";
+
+export type Position = "top" | "mid" | "adc" | "support" | "jungle";
+
+// ---------- Champions ----------
+
+export type Champion = { id: number; key: string; name: string; arg: string };
+
+/** "Kai'Sa" -> "KAISA", "Dr. Mundo" -> "DR_MUNDO", "Nunu & Willump" -> "NUNU_WILLUMP" */
+export function toOpggArg(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/['.]/g, "")
+    .replace(/&/g, " ")
+    .trim()
+    .split(/\s+/)
+    .join("_")
+    .toUpperCase();
+}
+
+export const getChampions = unstable_cache(
+  async (): Promise<Champion[]> => {
+    const r = await callOpgg<{
+      data: { champions: { champion_id: number; key: string; name: string }[] };
+    }>("lol_list_champions", {
+      lang: "en_US",
+      desired_output_fields: ["data.champions[].{champion_id,key,name}"],
+    });
+    return r.data.champions
+      .filter((c) => c.champion_id < 10000) // skip seasonal variants
+      .map((c) => ({ id: c.champion_id, key: c.key, name: c.name, arg: toOpggArg(c.name) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+  ["opgg-champions-v1"],
+  { revalidate: 60 * 60 * 24 },
+);
+
+export async function findChampion(nameOrKey: string): Promise<Champion | undefined> {
+  const needle = nameOrKey.trim().toLowerCase();
+  if (!needle) return undefined;
+  const all = await getChampions();
+  return (
+    all.find((c) => c.name.toLowerCase() === needle) ??
+    all.find((c) => c.key.toLowerCase() === needle) ??
+    all.find((c) => c.arg.toLowerCase() === needle) ??
+    all.find((c) => c.name.toLowerCase().startsWith(needle))
+  );
+}
+
+// ---------- Summoner ----------
+
+export type RankEntry = {
+  game_type: string;
+  win: number | null;
+  lose: number | null;
+  tier_info: { tier: string | null; division: number | null; lp: number | null; tier_image_url: string };
+};
+
+export type Profile = {
+  game_name: string;
+  tagline: string;
+  profile_image_url: string;
+  level: number;
+  league_stats: RankEntry[];
+  most_champions: {
+    champion_stats: {
+      id: number;
+      champion_name: string;
+      play: number;
+      win: number;
+      lose: number;
+      kill: number;
+      death: number;
+      assist: number;
+    }[];
+  } | null;
+};
+
+export const getProfile = unstable_cache(
+  async (gameName: string, tagLine: string, region: string): Promise<Profile> => {
+    const r = await callOpgg<{ data: { summoner: Profile } }>("lol_get_summoner_profile", {
+      game_name: gameName,
+      tag_line: tagLine,
+      region,
+      lang: "pt_BR",
+      desired_output_fields: [
+        "data.summoner.{game_name,tagline,level,profile_image_url}",
+        "data.summoner.league_stats[].{game_type,win,lose}",
+        "data.summoner.league_stats[].tier_info.{tier,division,lp,tier_image_url}",
+        "data.summoner.most_champions.champion_stats[].{id,champion_name,play,win,lose,kill,death,assist}",
+      ],
+    });
+    return r.data.summoner;
+  },
+  ["opgg-profile-v1"],
+  { revalidate: 60 * 5 },
+);
+
+export type Match = {
+  id: string;
+  created_at: string;
+  game_type: string;
+  game_length_second: number;
+  participants: {
+    champion_id: number;
+    champion_name: string;
+    position: string | null;
+    items: number[];
+    items_names: string[];
+    stats: {
+      kill: number;
+      death: number;
+      assist: number;
+      result: string;
+      minion_kill: number;
+      neutral_minion_kill: number;
+      total_damage_dealt_to_champions: number;
+      op_score_rank: number;
+    };
+  }[];
+};
+
+export const getMatches = unstable_cache(
+  async (gameName: string, tagLine: string, region: string): Promise<Match[]> => {
+    const r = await callOpgg<{ data: { game_history: Match[] } }>("lol_list_summoner_matches", {
+      game_name: gameName,
+      tag_line: tagLine,
+      region,
+      limit: 10,
+      lang: "pt_BR",
+      desired_output_fields: [
+        "data.game_history[].{id,created_at,game_type,game_length_second}",
+        "data.game_history[].participants[].{champion_id,champion_name,position,items[],items_names[]}",
+        "data.game_history[].participants[].stats.{kill,death,assist,result,minion_kill,neutral_minion_kill,total_damage_dealt_to_champions,op_score_rank}",
+      ],
+    });
+    return r.data.game_history ?? [];
+  },
+  ["opgg-matches-v1"],
+  { revalidate: 60 * 5 },
+);
+
+// ---------- Matchups ----------
+
+export type LaneMatchup = {
+  /** Our champion's games against the opponent in this lane. */
+  play: number;
+  win: number;
+  winRate: number | null;
+  /** Our champion's overall win rate in this position. */
+  baseWinRate: number | null;
+  laneAdvantage: string | null;
+  soloKillAdvantage: string | null;
+  playStyle: string | null;
+  tip: string | null;
+  coreItems: string[];
+};
+
+type GuideJson = {
+  data: {
+    summary?: {
+      positions?: { name: string; stats: { win_rate: number } }[];
+    };
+    counters?: { champion_id: number; play: number; win: number }[];
+    core_items?: { ids_names: string[]; play: number }[];
+    opponent_champion_tip?: string;
+    lane_advantage_champion?: string;
+    lane_solo_kill_advantage_champion?: string;
+    recommended_play_style?: string;
+  };
+};
+
+export const getLaneMatchup = unstable_cache(
+  async (
+    position: Position,
+    myArg: string,
+    opponentArg: string,
+    opponentId: number,
+  ): Promise<LaneMatchup> => {
+    const r = await callOpgg<GuideJson>("lol_get_lane_matchup_guide", {
+      position,
+      my_champion: myArg,
+      opponent_champion: opponentArg,
+      lang: "pt_BR",
+    });
+    const d = r.data ?? {};
+    const c = d.counters?.find((x) => x.champion_id === opponentId);
+    const posName = position === "adc" ? "ADC" : position.toUpperCase();
+    const base = d.summary?.positions?.find((p) => p.name === posName)?.stats.win_rate ?? null;
+    return {
+      play: c?.play ?? 0,
+      win: c?.win ?? 0,
+      winRate: c && c.play > 0 ? c.win / c.play : null,
+      baseWinRate: base,
+      laneAdvantage: d.lane_advantage_champion ?? null,
+      soloKillAdvantage: d.lane_solo_kill_advantage_champion ?? null,
+      playStyle: d.recommended_play_style ?? null,
+      tip: d.opponent_champion_tip ?? null,
+      coreItems: d.core_items?.[0]?.ids_names ?? [],
+    };
+  },
+  ["opgg-lane-matchup-v1"],
+  { revalidate: 60 * 60 * 6 },
+);
+
+// ---------- Synergies ----------
+
+export type Synergy = {
+  champion_id: number;
+  synergy_champion_id: number;
+  play: number;
+  win: number;
+  win_rate: number;
+  synergy_tier_data: { tier: number } | null;
+};
+
+/** Top synergies (OP.GG returns the top 10) for `champion` with allies in `synergyPosition`. */
+export const getSynergies = unstable_cache(
+  async (championArg: string, myPosition: Position, synergyPosition: Position): Promise<Synergy[]> => {
+    const r = await callOpgg<{ data?: { synergies?: Synergy[] } } | []>("lol_get_champion_synergies", {
+      champion: championArg,
+      my_position: myPosition,
+      synergy_position: synergyPosition,
+      lang: "en_US",
+      desired_output_fields: [
+        "data.synergies[].{champion_id,synergy_champion_id,play,win,win_rate}",
+        "data.synergies[].synergy_tier_data.{tier}",
+      ],
+    });
+    return Array.isArray(r) ? [] : (r.data?.synergies ?? []);
+  },
+  ["opgg-synergies-v1"],
+  { revalidate: 60 * 60 * 6 },
+);

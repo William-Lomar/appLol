@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LoL Painel
 
-## Getting Started
+Painel pessoal de League of Legends com dados do OP.GG (via o servidor MCP público `https://mcp-api.op.gg/mcp`).
 
-First, run the development server:
+- **Painel** (`/`): ranque Solo/Flex, favoritos por rota, últimas 10 partidas e mais jogados.
+- **Matchup** (`/matchup`): ranqueia seus favoritos da rota contra o adversário (taxa de vitória no confronto) e/ou com o aliado (sinergia), com estimativa combinada.
+- **Favoritos** (`/favoritos`): campeões favoritos por rota (Top, Mid, ADC, Suporte). Ficam salvos num cookie deste navegador.
+- Todo o app fica atrás de usuário e senha (`APP_USERNAME` / `APP_PASSWORD`).
+
+## Rodar localmente
 
 ```bash
+cp .env.example .env.local   # preencha usuário, senha e AUTH_SECRET
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Variáveis de ambiente
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Nome | Para quê |
+|---|---|
+| `APP_USERNAME`, `APP_PASSWORD` | Login do painel |
+| `AUTH_SECRET` | Assina o cookie de sessão (`openssl rand -hex 32`) |
+| `RIOT_GAME_NAME`, `RIOT_TAG_LINE`, `RIOT_REGION` | Conta exibida no painel |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Como funciona
 
-## Learn More
+- `src/lib/opgg/client.ts` chama as ferramentas do MCP do OP.GG por JSON-RPC.
+- `src/lib/opgg/parse.ts` converte o formato compacto que o OP.GG devolve em objetos.
+- `src/lib/opgg/api.ts` define as consultas, com cache (`unstable_cache`): perfil/partidas 5 min, confrontos e sinergias 6 h, campeões 24 h.
+- `src/lib/matchup.ts` monta o ranking. Estimativa combinada = vitória no confronto + vitória com o aliado − 50%; taxas com menos de 100 partidas não entram.
+- `src/proxy.ts` exige sessão válida em todas as páginas, exceto `/login`.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Limitação: o OP.GG só devolve as 10 duplas mais jogadas de cada campeão, então combinações raras aparecem como “sem dados”.

@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --bg: #070b14;
+  --surface: #0e1524;
+  --surface-2: #141d30;
+  --border: #22304a;
+  --fg: #e8edf6;
+  --muted: #8b98b0;
+  --gold: #c8aa6e;
+  --gold-strong: #e0c58a;
+  --hextech: #0ac8b9;
+  --win: #4c8dff;
+  --loss: #ef5b62;
+  --warn: #f0b542;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-gold: var(--gold);
+  --color-gold-strong: var(--gold-strong);
+  --color-hextech: var(--hextech);
+  --color-win: var(--win);
+  --color-loss: var(--loss);
+  --color-warn: var(--warn);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgb(10 200 185 / 0.07), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(200 170 110 / 0.06), transparent 60%),
+    var(--bg);
+  color: var(--fg);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .card {
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .input {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.6rem 0.8rem;
+    color: var(--fg);
+    outline: none;
+    width: 100%;
+  }
+  .input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgb(200 170 110 / 0.2);
+  }
+  .btn-primary {
+    background: linear-gradient(180deg, var(--gold-strong), var(--gold));
+    color: #1a1406;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 0.6rem 1rem;
+    transition: filter 0.15s;
+  }
+  .btn-primary:hover {
+    filter: brightness(1.08);
+  }
+  .btn-primary:disabled {
+    opacity: 0.6;
+  }
+  .btn-ghost {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.5rem 0.9rem;
+    color: var(--fg);
+    transition: background 0.15s;
+  }
+  .btn-ghost:hover {
+    background: var(--surface-2);
+  }
+  .chip {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .chip[data-active="true"] {
+    border-color: var(--gold);
+    color: var(--gold-strong);
+    background: rgb(200 170 110 / 0.1);
+  }
 }
