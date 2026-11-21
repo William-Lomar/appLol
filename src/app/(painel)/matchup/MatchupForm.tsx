@@ -58,7 +58,7 @@ export function MatchupForm({ picker, initial }: { picker: PickerData; initial: 
   }
 
   return (
-    <div className="card flex flex-col gap-5 p-5" aria-busy={pending}>
+    <div className="card flex flex-col gap-4 p-4 sm:gap-5 sm:p-5" aria-busy={pending}>
       <fieldset>
         <legend className="mb-2 text-sm text-muted">Sua rota</legend>
         <div className="flex flex-wrap gap-2">
@@ -69,7 +69,7 @@ export function MatchupForm({ picker, initial }: { picker: PickerData; initial: 
               onClick={() => setPosition(p)}
               data-active={p === state.position}
               aria-pressed={p === state.position}
-              className="chip"
+              className="chip min-h-10 px-4"
             >
               {LABEL[p]}
             </button>
@@ -108,7 +108,7 @@ export function MatchupForm({ picker, initial }: { picker: PickerData; initial: 
               value={state.allyPosition}
               onChange={(e) => go({ ...state, allyPosition: e.target.value as Position })}
               aria-label="Rota do aliado"
-              className="input w-32"
+              className="input w-28 sm:w-32"
             >
               {ALL_POSITIONS.filter((p) => p !== state.position).map((p) => (
                 <option key={p} value={p}>

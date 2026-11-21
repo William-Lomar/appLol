@@ -74,7 +74,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
             Histórico salvo no banco, com as análises para revisar depois.
           </p>
         </div>
-        <div className="flex gap-4 text-sm">
+        <div className="grid w-full grid-cols-3 gap-2 text-sm sm:flex sm:w-auto sm:gap-4">
           <Summary label={queue.value === "todas" ? "Salvas" : queue.label} value={String(all.length)} />
           <Summary
             label="Vitórias"
@@ -90,7 +90,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
       )}
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <nav aria-label="Filtrar por fila" className="flex flex-wrap gap-2">
+        <nav aria-label="Filtrar por fila" className="scroll-row -mx-4 w-[calc(100%+2rem)] px-4 sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0">
           {QUEUES.map((q) => (
             <Link
               key={q.value}
@@ -104,7 +104,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
           ))}
         </nav>
         <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
-        <nav aria-label="Filtrar por análise" className="flex flex-wrap gap-2">
+        <nav aria-label="Filtrar por análise" className="scroll-row -mx-4 w-[calc(100%+2rem)] px-4 sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0">
           {FILTERS.map((f) => (
             <Link
               key={f.value}
@@ -133,38 +133,40 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                   href={`/partidas/${encodeURIComponent(m.id)}`}
                   opggUrl={opggMatchUrl(m.id, m.played_at)}
                   matchId={m.id}
-                  className={`card flex flex-wrap items-center gap-x-5 gap-y-2 border-l-4 p-3 ${
+                  className={`card flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 p-3 sm:gap-x-5 ${
                     win ? "border-l-win" : "border-l-loss"
                   }`}
                 >
                   <ChampIcon version={version} championKey={byId.get(m.champion_id)?.key} name={m.champion_name} size={44} />
-                  <div className="min-w-28">
-                    <p className={`text-sm font-semibold ${win ? "text-win" : "text-loss"}`}>
-                      {win ? "Vitória" : "Derrota"} · {m.champion_name}
+                  <div className="min-w-0 flex-1 sm:min-w-28 sm:flex-none">
+                    <p className={`truncate text-sm font-semibold ${win ? "text-win" : "text-loss"}`}>
+                      {m.champion_name}
                     </p>
-                    <p className="text-xs text-muted">
-                      {QUEUE_LABEL[m.game_type] ?? m.game_type}
+                    <p className="truncate text-xs text-muted">
+                      {win ? "Vitória" : "Derrota"} · {QUEUE_LABEL[m.game_type] ?? m.game_type}
                       {m.position && ` · ${POSITION_LABEL[m.position.toLowerCase() as keyof typeof POSITION_LABEL] ?? m.position}`}
                     </p>
                   </div>
-                  <div className="min-w-24 text-sm">
-                    <p className="font-semibold">
+                  <div className="text-right text-sm sm:min-w-24 sm:text-left">
+                    <p className="font-semibold whitespace-nowrap">
                       {m.kills} / <span className="text-loss">{m.deaths}</span> / {m.assists}
                     </p>
                     <p className="text-xs text-muted">{kda.toFixed(2).replace(".", ",")} KDA</p>
                   </div>
-                  <div className="min-w-16 text-center" title="Nota e posição do OP Score entre os 10 jogadores">
+                  <div className="min-w-12 text-right sm:min-w-16 sm:text-center" title="Nota e posição do OP Score entre os 10 jogadores">
                     <p className={`text-sm font-semibold ${opScoreClass(m.op_score)}`}>{opScore(m.op_score)}</p>
-                    <p className="text-xs text-muted">
+                    <p className="text-xs whitespace-nowrap text-muted">
                       {m.op_score_rank ? `${m.op_score_rank}º de 10` : "OP Score"}
                     </p>
                   </div>
-                  <div className="text-xs text-muted">
+                  {/* Phone: start line 2 (date, analysis badge, OP.GG). */}
+                  <span aria-hidden className="-my-1 basis-full sm:hidden" />
+                  <div className="flex flex-1 gap-x-3 text-xs text-muted sm:block sm:flex-none">
                     <p>{dateTimeBR(m.played_at)}</p>
                     <p>{duration(m.duration_s)}</p>
                   </div>
                   <span
-                    className={`ml-auto rounded-full px-2.5 py-1 text-xs font-medium ${
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap sm:ml-auto ${
                       hasAnalysis ? "bg-hextech/15 text-hextech" : "bg-surface-2 text-muted"
                     }`}
                   >
@@ -182,7 +184,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
 
 function Summary({ label, value, valueClass = "" }: { label: string; value: string; valueClass?: string }) {
   return (
-    <div className="card px-3 py-2 text-right">
+    <div className="card px-3 py-2 text-left sm:text-right">
       <p className="text-xs text-muted">{label}</p>
       <p className={`font-semibold ${valueClass}`}>{value}</p>
     </div>

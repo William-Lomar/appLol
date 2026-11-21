@@ -114,7 +114,12 @@ export function ChampionPicker({
     if (!d) return;
     if (open && !d.open) {
       d.showModal();
-      requestAnimationFrame(() => searchRef.current?.focus());
+      // On touch screens, focusing the search would pop the keyboard over half the grid.
+      if (window.matchMedia("(pointer: fine)").matches) {
+        requestAnimationFrame(() => searchRef.current?.focus());
+      } else {
+        d.focus();
+      }
     } else if (!open && d.open) {
       d.close();
     }
@@ -157,12 +162,13 @@ export function ChampionPicker({
           if (e.target === dialogRef.current) setOpen(false); // click on backdrop
         }}
         aria-label={title}
-        className="m-auto w-[min(720px,calc(100vw-24px))] rounded-2xl border border-border bg-surface p-0 text-fg backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+        tabIndex={-1}
+        className="m-auto w-[min(720px,calc(100vw-24px))] rounded-2xl border border-border bg-surface p-0 text-fg outline-none backdrop:bg-black/70 backdrop:backdrop-blur-sm"
       >
         {open && (
-          <div className="flex max-h-[min(720px,calc(100dvh-48px))] flex-col">
-            <div className="flex items-center gap-3 border-b border-border p-4">
-              <h2 className="shrink-0 font-semibold">{title}</h2>
+          <div className="flex max-h-[min(720px,calc(100dvh-48px-env(safe-area-inset-top)-env(safe-area-inset-bottom)))] flex-col">
+            <div className="flex shrink-0 items-center gap-3 border-b border-border p-3 sm:p-4">
+              <h2 className="hidden shrink-0 font-semibold sm:block">{title}</h2>
               <input
                 ref={searchRef}
                 type="search"
@@ -174,21 +180,21 @@ export function ChampionPicker({
                     choose(list[0]);
                   }
                 }}
-                placeholder="Buscar pelo nome…"
+                placeholder={`${title}: buscar pelo nome…`}
                 aria-label="Buscar campeão"
                 className="input py-2"
               />
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-2 py-1 text-xl leading-none text-muted hover:text-fg"
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-2xl leading-none text-muted hover:text-fg"
                 aria-label="Fechar"
               >
                 ×
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 border-b border-border px-4 py-3" role="tablist" aria-label="Filtrar por rota">
+            <div className="scroll-row shrink-0 border-b border-border px-3 py-2.5 sm:flex-wrap sm:px-4 sm:py-3" role="tablist" aria-label="Filtrar por rota">
               {ROLE_TABS.map((t) => (
                 <button
                   key={t.value}
@@ -209,11 +215,11 @@ export function ChampionPicker({
               )}
             </div>
 
-            <div className="min-h-48 overflow-y-auto p-4">
+            <div className="min-h-48 overflow-y-auto overscroll-contain p-3 sm:p-4">
               {list.length === 0 ? (
                 <p className="py-10 text-center text-sm text-muted">Nenhum campeão encontrado.</p>
               ) : (
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2">
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(70px,1fr))] gap-1.5 sm:gap-2">
                   {list.map((c) => {
                     const selected = value?.id === c.id;
                     const disabled = disabledIds?.has(c.id) ?? false;

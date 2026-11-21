@@ -9,9 +9,14 @@ export const metadata: Metadata = {
   title: "LoL Painel",
   description: "Painel pessoal de League of Legends com dados do OP.GG",
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "LoL Painel", statusBarStyle: "black-translucent" },
 };
 
-export const viewport: Viewport = { themeColor: "#070b14" };
+export const viewport: Viewport = {
+  themeColor: "#070b14",
+  // Lets env(safe-area-inset-*) report the notch and home-indicator areas on iPhone.
+  viewportFit: "cover",
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

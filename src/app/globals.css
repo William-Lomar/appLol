@@ -33,7 +33,14 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
   background:
     radial-gradient(1200px 600px at 10% -10%, rgb(10 200 185 / 0.07), transparent 60%),
     radial-gradient(900px 500px at 100% 0%, rgb(200 170 110 / 0.06), transparent 60%),
@@ -86,6 +93,9 @@ body {
     background: var(--surface-2);
   }
   .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
     border: 1px solid var(--border);
     border-radius: 999px;
     padding: 0.35rem 0.85rem;
@@ -97,4 +107,30 @@ body {
     color: var(--gold-strong);
     background: rgb(200 170 110 / 0.1);
   }
+}
+
+/* iOS Safari zooms into any field with a font smaller than 16px when it gets focus. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Horizontal chip rows that scroll instead of wrapping on small screens. */
+.scroll-row {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+.scroll-row::-webkit-scrollbar {
+  display: none;
+}
+.scroll-row > * {
+  flex-shrink: 0;
+  scroll-snap-align: start;
 }

@@ -24,7 +24,7 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
-        <Link href="/partidas" className="text-sm text-muted hover:text-gold-strong">
+        <Link href="/partidas" className="-my-2 py-2 pr-3 text-sm text-muted hover:text-gold-strong">
           ← Partidas
         </Link>
         <a
@@ -103,7 +103,7 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
           <Markdown>{match.analise}</Markdown>
         ) : (
           <p className="text-sm text-muted">
-            Ainda sem análise. Peça ao Claude para analisar esta partida (ID <code className="text-fg">{match.id}</code>) e
+            Ainda sem análise. Peça ao Claude para analisar esta partida (ID <code className="break-all text-fg">{match.id}</code>) e
             salvar aqui.
           </p>
         )}

@@ -103,16 +103,18 @@ async function ProfileSection() {
           const wr = games ? (r.win ?? 0) / games : null;
           const tier = r.tier_info.tier;
           return (
-            <div key={r.game_type} className="flex items-center gap-3 rounded-xl bg-surface-2 px-3 py-2.5">
-              <img src={r.tier_info.tier_image_url} alt="" width={40} height={40} />
-              <div className="text-sm">
+            <div key={r.game_type} className="flex items-center gap-2.5 rounded-xl bg-surface-2 px-3 py-2.5 sm:gap-3">
+              <img src={r.tier_info.tier_image_url} alt="" width={36} height={36} className="shrink-0" />
+              <div className="min-w-0 text-sm">
                 <p className="text-xs text-muted">{QUEUE_LABEL[r.game_type] ?? r.game_type}</p>
                 {tier ? (
                   <>
-                    <p className="font-semibold">
-                      {TIER_LABEL[tier] ?? tier} {r.tier_info.division} · {r.tier_info.lp} PDL
+                    <p className="font-semibold whitespace-nowrap">
+                      {TIER_LABEL[tier] ?? tier} {r.tier_info.division}
+                      <span className="hidden font-normal text-muted sm:inline"> · {r.tier_info.lp} PDL</span>
                     </p>
-                    <p className="text-xs text-muted">
+                    <p className="text-xs whitespace-nowrap text-muted sm:hidden">{r.tier_info.lp} PDL</p>
+                    <p className="text-xs whitespace-nowrap text-muted">
                       {r.win}V {r.lose}D · <span className={wrClass(wr)}>{pct(wr, 0)}</span>
                     </p>
                   </>
@@ -141,27 +143,27 @@ async function FavoritesSection() {
     <section>
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">Seus favoritos</h2>
-        <Link href="/favoritos" className="text-sm text-muted hover:text-gold-strong">
+        <Link href="/favoritos" className="-my-2 py-2 pl-3 text-sm text-muted hover:text-gold-strong">
           Editar
         </Link>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {MY_POSITIONS.map((pos) => {
           const champs = favorites[pos].map((id) => byId.get(id)).filter((c): c is Champion => !!c);
           return (
             <Link
               key={pos}
               href={`/matchup?rota=${pos}`}
-              className="card group flex flex-col gap-3 p-4 transition-colors hover:border-gold/60"
+              className="card group flex flex-col gap-3 p-3 transition-colors hover:border-gold/60 sm:p-4"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold">{POSITION_LABEL[pos]}</span>
                 <span className="text-xs text-muted group-hover:text-gold-strong">Matchup →</span>
               </div>
               {champs.length ? (
                 <div className="flex flex-wrap gap-1.5">
                   {champs.map((c) => (
-                    <ChampIcon key={c.id} version={version} championKey={c.key} name={c.name} size={36} />
+                    <ChampIcon key={c.id} version={version} championKey={c.key} name={c.name} size={32} />
                   ))}
                 </div>
               ) : (
@@ -209,45 +211,50 @@ async function MatchesSection() {
           const kda = (p.stats.kill + p.stats.assist) / Math.max(1, p.stats.death);
           const champ = byId.get(p.champion_id);
           const accent = remake ? "border-l-muted" : win ? "border-l-win" : "border-l-loss";
-          const rowClass = `card flex flex-wrap items-center gap-x-4 gap-y-2 border-l-4 p-3 ${accent}`;
+          const rowClass = `card flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 p-3 sm:gap-x-4 ${accent}`;
+          const positionLabel = p.position
+            ? (POSITION_LABEL[p.position.toLowerCase() as keyof typeof POSITION_LABEL] ?? p.position)
+            : null;
+          // Phone: 3 lines (summary · stats · items). sm and up: one line.
           const content = (
             <>
               <ChampIcon version={version} championKey={champ?.key} name={p.champion_name} size={44} />
-              <div className="min-w-24">
+              <div className="min-w-0 flex-1 sm:min-w-24 sm:flex-none">
                 <p className={`text-sm font-semibold ${remake ? "text-muted" : win ? "text-win" : "text-loss"}`}>
                   {remake ? "Remake" : win ? "Vitória" : "Derrota"}
                 </p>
-                <p className="text-xs text-muted" title={dateTimeBR(m.created_at)}>
+                <p className="truncate text-xs text-muted" title={dateTimeBR(m.created_at)}>
                   {QUEUE_LABEL[m.game_type] ?? m.game_type} · {timeAgo(m.created_at)}
                 </p>
               </div>
-              <div className="min-w-24">
-                <p className="text-sm font-semibold">
+              <div className="text-right sm:min-w-24 sm:text-left">
+                <p className="text-sm font-semibold whitespace-nowrap">
                   {p.stats.kill} / <span className="text-loss">{p.stats.death}</span> / {p.stats.assist}
                 </p>
                 <p className="text-xs text-muted">{kda.toFixed(2).replace(".", ",")} KDA</p>
               </div>
-              <div className="min-w-20 text-xs text-muted">
-                <p>
-                  {cs} CS ({csMin.toFixed(1).replace(".", ",")}/min)
-                </p>
-                <p>{int(p.stats.total_damage_dealt_to_champions)} dano</p>
-              </div>
               {!remake && (
-                <div className="min-w-16 text-center" title="Nota e posição do OP Score entre os 10 jogadores">
+                <div
+                  className="min-w-12 text-right sm:min-w-16 sm:text-center"
+                  title="Nota e posição do OP Score entre os 10 jogadores"
+                >
                   <p className={`text-sm font-semibold ${opScoreClass(p.stats.op_score)}`}>
                     {opScore(p.stats.op_score)}
                   </p>
-                  <p className="text-xs text-muted">
+                  <p className="text-xs whitespace-nowrap text-muted">
                     {p.stats.op_score_rank ? `${p.stats.op_score_rank}º de 10` : "OP Score"}
                   </p>
                 </div>
               )}
-              <div className="text-xs text-muted">
-                <p>{duration(m.game_length_second)}</p>
-                {p.position && <p>{POSITION_LABEL[p.position.toLowerCase() as keyof typeof POSITION_LABEL] ?? p.position}</p>}
+              <div className="flex basis-full flex-wrap gap-x-3 text-xs text-muted sm:grid sm:basis-auto sm:grid-flow-col sm:grid-rows-2 sm:gap-x-4">
+                <span>
+                  {cs} CS ({csMin.toFixed(1).replace(".", ",")}/min)
+                </span>
+                <span>{int(p.stats.total_damage_dealt_to_champions)} dano</span>
+                <span>{duration(m.game_length_second)}</span>
+                {positionLabel && <span>{positionLabel}</span>}
               </div>
-              <div className="ml-auto flex gap-1">
+              <div className="flex flex-1 items-center gap-1 sm:ml-auto sm:flex-none">
                 {p.items
                   .map((id, i) => ({ id, name: p.items_names[i] ?? "" }))
                   .filter((x) => x.id > 0)

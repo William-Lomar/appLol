@@ -60,7 +60,7 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
               defaultRole={pos}
               title={`Adicionar em ${POSITION_LABEL[pos]}`}
               disabledIds={new Set(favorites[pos])}
-              triggerClassName="btn-ghost flex items-center gap-1.5 py-1.5 text-sm"
+              triggerClassName="btn-ghost flex min-h-10 items-center gap-1.5 text-sm"
             >
               <span aria-hidden>+</span> Adicionar
             </ChampionPicker>
@@ -73,7 +73,7 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
                 const c = byId.get(id);
                 if (!c) return null;
                 return (
-                  <li key={id} className="flex items-center gap-2 rounded-xl bg-surface-2 py-1 pl-1 pr-2">
+                  <li key={id} className="flex items-center gap-2 rounded-xl bg-surface-2 py-1 pl-1 pr-1">
                     <img src={iconUrl(picker.version, c.key)} alt="" width={32} height={32} className="rounded-lg" />
                     <span className="text-sm">{c.name}</span>
                     {tierByRole[pos].has(id) ? (
@@ -91,7 +91,7 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
                         type="button"
                         onClick={() => move(pos, idx, -1)}
                         disabled={idx === 0}
-                        className="px-1 hover:text-fg disabled:opacity-30"
+                        className="grid size-9 place-items-center rounded-md text-base hover:bg-bg/50 hover:text-fg disabled:opacity-30"
                         aria-label={`Mover ${c.name} para a esquerda`}
                       >
                         ‹
@@ -100,7 +100,7 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
                         type="button"
                         onClick={() => move(pos, idx, 1)}
                         disabled={idx === favorites[pos].length - 1}
-                        className="px-1 hover:text-fg disabled:opacity-30"
+                        className="grid size-9 place-items-center rounded-md text-base hover:bg-bg/50 hover:text-fg disabled:opacity-30"
                         aria-label={`Mover ${c.name} para a direita`}
                       >
                         ›
@@ -108,7 +108,7 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
                       <button
                         type="button"
                         onClick={() => remove(pos, id)}
-                        className="px-1 hover:text-loss"
+                        className="grid size-9 place-items-center rounded-md text-base hover:bg-bg/50 hover:text-loss"
                         aria-label={`Remover ${c.name}`}
                       >
                         ✕
@@ -122,7 +122,7 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
         </section>
       ))}
 
-      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl bg-bg/80 p-2 backdrop-blur">
+      <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-end gap-3 rounded-2xl bg-bg/80 p-2 backdrop-blur sm:bottom-4">
         {error && (
           <span role="alert" className="mr-auto text-sm text-loss">
             {error}

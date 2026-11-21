@@ -27,20 +27,29 @@ export function MatchRow({
   const [menu, setMenu] = useState<MenuState>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  // iPhone has no right-click: a long press opens the same menu.
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
+  const openedAt = useRef(0);
+  const [armed, setArmed] = useState(false);
 
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     const onDown = (e: MouseEvent) => {
+      if (Date.now() - openedAt.current < 400) return; // ignore the finger lift that opened it
       if (!menuRef.current?.contains(e.target as Node)) close();
     };
+    const arm = setTimeout(() => setArmed(true), 400);
     window.addEventListener("keydown", onKey);
     window.addEventListener("mousedown", onDown);
     window.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
     menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
     return () => {
+      clearTimeout(arm);
+      setArmed(false);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("scroll", close, true);
@@ -48,14 +57,45 @@ export function MatchRow({
     };
   }, [menu]);
 
+  function showMenuAt(x: number, y: number) {
+    openedAt.current = Date.now();
+    const W = 240;
+    const H = href ? 270 : 160;
+    setMenu({
+      x: Math.max(8, Math.min(x, window.innerWidth - W - 8)),
+      y: Math.max(8, Math.min(y, window.innerHeight - H - 8)),
+    });
+  }
+
   function openMenu(e: React.MouseEvent) {
     e.preventDefault();
-    const W = 240;
-    const H = href ? 220 : 140;
-    setMenu({
-      x: Math.min(e.clientX, window.innerWidth - W - 8),
-      y: Math.min(e.clientY, window.innerHeight - H - 8),
-    });
+    showMenuAt(e.clientX, e.clientY);
+  }
+
+  function cancelPress() {
+    if (press.current) clearTimeout(press.current.timer);
+    press.current = null;
+  }
+
+  function onTouchStart(e: React.TouchEvent) {
+    if ((e.target as HTMLElement).closest("[data-no-longpress]")) return;
+    const t = e.touches[0];
+    cancelPress();
+    press.current = {
+      x: t.clientX,
+      y: t.clientY,
+      timer: setTimeout(() => {
+        suppressClick.current = true; // the finger lift must not also open the match
+        navigator.vibrate?.(10);
+        showMenuAt(t.clientX, t.clientY);
+        press.current = null;
+      }, 450),
+    };
+  }
+
+  function onTouchMove(e: React.TouchEvent) {
+    const t = e.touches[0];
+    if (press.current && Math.hypot(t.clientX - press.current.x, t.clientY - press.current.y) > 10) cancelPress();
   }
 
   async function copy(text: string, label: string) {
@@ -70,10 +110,26 @@ export function MatchRow({
   }
 
   const item =
-    "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-surface-2 focus:bg-surface-2";
+    "flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-sm outline-none hover:bg-surface-2 focus:bg-surface-2";
 
   return (
-    <div onContextMenu={openMenu} className={`relative ${className} ${href ? "transition-colors hover:border-gold/60" : ""}`}>
+    <div
+      onContextMenu={openMenu}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={cancelPress}
+      onTouchCancel={cancelPress}
+      onClickCapture={(e) => {
+        if (suppressClick.current) {
+          suppressClick.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      className={`relative select-none [-webkit-touch-callout:none] ${className} ${
+        href ? "transition-colors hover:border-gold/60" : ""
+      }`}
+    >
       {href && (
         <Link href={href} className="absolute inset-0 z-0 rounded-[inherit]" aria-label="Ver partida e análise" />
       )}
@@ -83,7 +139,8 @@ export function MatchRow({
         href={opggUrl}
         target="_blank"
         rel="noreferrer"
-        className="relative z-10 shrink-0 rounded-lg border border-border px-2 py-1 text-xs text-muted transition-colors hover:border-hextech/60 hover:text-hextech"
+        data-no-longpress
+        className="relative z-10 inline-flex min-h-9 shrink-0 items-center rounded-lg border border-border px-2.5 text-xs text-muted transition-colors hover:border-hextech/60 hover:text-hextech"
         title="Abrir esta partida no OP.GG"
       >
         OP.GG ↗
@@ -99,7 +156,9 @@ export function MatchRow({
           ref={menuRef}
           role="menu"
           aria-label="Ações da partida"
-          className="fixed z-50 w-60 rounded-xl border border-border bg-surface p-1 shadow-2xl shadow-black/60"
+          className={`fixed z-50 w-60 rounded-xl border border-border bg-surface p-1 shadow-2xl shadow-black/60 ${
+            armed ? "" : "pointer-events-none"
+          }`}
           style={{ left: menu.x, top: menu.y }}
         >
           {href && (

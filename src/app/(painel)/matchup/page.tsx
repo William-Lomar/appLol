@@ -53,7 +53,7 @@ export default async function MatchupPage({ searchParams }: PageProps<"/matchup"
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Matchup</h1>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 hidden text-sm text-muted sm:block">
           Qual dos seus favoritos tem mais chance contra o adversário da rota — e, se ainda não souber quem é,
           qual combina melhor com o seu aliado.
         </p>
@@ -263,15 +263,20 @@ function ResultRow({
   const style = r.vs?.playStyle ? PLAY_STYLE[r.vs.playStyle] ?? r.vs.playStyle : null;
 
   return (
-    <li className="card flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
-      <div className="flex min-w-44 items-center gap-3">
-        <span className="w-5 text-center text-sm text-muted">{rank}</span>
+    <li className="card flex flex-wrap items-center gap-x-6 gap-y-3 p-3 sm:p-4">
+      <div className="flex w-full items-center gap-3 sm:w-auto sm:min-w-44">
+        <span className="w-4 text-center text-sm text-muted sm:w-5">{rank}</span>
         <ChampIcon version={version} championKey={r.champion.key} name={r.champion.name} size={48} />
-        <div>
-          <p className="font-semibold">{r.champion.name}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{r.champion.name}</p>
           {r.vs?.baseWinRate != null && (
             <p className="text-xs text-muted">Geral na rota: {pct(r.vs.baseWinRate)}</p>
           )}
+        </div>
+        {/* Phone: estimate next to the name instead of on its own line. */}
+        <div className="text-right sm:hidden">
+          <p className="text-xs text-muted">Estimativa</p>
+          <p className={`text-2xl font-semibold ${wrClass(r.score)}`}>{pct(r.score)}</p>
         </div>
       </div>
 
@@ -321,7 +326,7 @@ function ResultRow({
         </div>
       )}
 
-      <div className="ml-auto text-right">
+      <div className="ml-auto hidden text-right sm:block">
         <p className="text-xs text-muted">Estimativa</p>
         <p className={`text-2xl font-semibold ${wrClass(r.score)}`}>{pct(r.score)}</p>
       </div>
