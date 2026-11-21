@@ -21,3 +21,14 @@ export const POSITION_LABEL: Record<Position, string> = {
 export function isPosition(v: unknown): v is Position {
   return typeof v === "string" && (ALL_POSITIONS as string[]).includes(v);
 }
+
+/** OP.GG pages for the configured account. The match link needs the game's start time (ms). */
+export function opggProfileUrl() {
+  return `https://op.gg/lol/summoners/${SUMMONER.region.toLowerCase()}/${encodeURIComponent(
+    `${SUMMONER.gameName}-${SUMMONER.tagLine}`,
+  )}`;
+}
+
+export function opggMatchUrl(matchId: string, startedAt: string) {
+  return `${opggProfileUrl()}/matches/${encodeURIComponent(matchId)}/${new Date(startedAt).getTime()}`;
+}

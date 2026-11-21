@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
-import { MY_POSITIONS, POSITION_LABEL, SUMMONER } from "@/lib/config";
+import { MatchRow } from "@/components/MatchRow";
+import { MY_POSITIONS, POSITION_LABEL, SUMMONER, opggMatchUrl, opggProfileUrl } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
 import {
@@ -68,9 +69,7 @@ async function ProfileSection() {
   const ranked = profile.league_stats.filter(
     (r) => r.game_type === "SOLORANKED" || r.game_type === "FLEXRANKED",
   );
-  const opggUrl = `https://www.op.gg/summoners/${SUMMONER.region.toLowerCase()}/${encodeURIComponent(
-    `${SUMMONER.gameName}-${SUMMONER.tagLine}`,
-  )}`;
+  const opggUrl = opggProfileUrl();
 
   return (
     <section className="card flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -272,17 +271,14 @@ async function MatchesSection() {
           );
           return (
             <li key={m.id}>
-              {remake ? (
-                <div className={rowClass}>{content}</div>
-              ) : (
-                <Link
-                  href={`/partidas/${encodeURIComponent(m.id)}`}
-                  className={`${rowClass} transition-colors hover:border-gold/60`}
-                  title="Ver partida e análise"
-                >
-                  {content}
-                </Link>
-              )}
+              <MatchRow
+                href={remake ? undefined : `/partidas/${encodeURIComponent(m.id)}`}
+                opggUrl={opggMatchUrl(m.id, m.created_at)}
+                matchId={m.id}
+                className={rowClass}
+              >
+                {content}
+              </MatchRow>
             </li>
           );
         })}

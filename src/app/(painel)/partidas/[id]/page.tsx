@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChampIcon } from "@/components/ChampIcon";
 import { Markdown } from "@/components/Markdown";
-import { POSITION_LABEL } from "@/lib/config";
+import { POSITION_LABEL, opggMatchUrl } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, int, opScore } from "@/lib/format";
 import { getStoredMatch } from "@/lib/matches";
@@ -23,9 +23,19 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/partidas" className="text-sm text-muted hover:text-gold-strong">
-        ← Partidas
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/partidas" className="text-sm text-muted hover:text-gold-strong">
+          ← Partidas
+        </Link>
+        <a
+          href={opggMatchUrl(match.id, match.played_at)}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted transition-colors hover:border-hextech/60 hover:text-hextech"
+        >
+          Ver no OP.GG ↗
+        </a>
+      </div>
 
       <section className={`card flex flex-col gap-5 border-l-4 p-5 ${win ? "border-l-win" : "border-l-loss"}`}>
         <div className="flex flex-wrap items-center gap-4">

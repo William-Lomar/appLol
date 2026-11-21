@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChampIcon } from "@/components/ChampIcon";
-import { POSITION_LABEL } from "@/lib/config";
+import { MatchRow } from "@/components/MatchRow";
+import { POSITION_LABEL, opggMatchUrl } from "@/lib/config";
 import { getDDragonVersion } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, opScore, opScoreClass, pct, wrClass } from "@/lib/format";
 import { listStoredMatches, syncMatches, type StoredMatch } from "@/lib/matches";
@@ -14,9 +15,25 @@ const FILTERS = [
   { value: "sem", label: "Sem análise" },
 ] as const;
 
+const QUEUES = [
+  { value: "todas", label: "Todas as filas", types: null },
+  { value: "solo", label: "Solo/Duo", types: ["SOLORANKED"] },
+  { value: "flex", label: "Flex", types: ["FLEXRANKED"] },
+  { value: "normal", label: "Normal", types: ["NORMAL"] },
+] as const;
+
+function hrefFor(params: { filtro: string; fila: string }) {
+  const sp = new URLSearchParams();
+  if (params.fila !== "todas") sp.set("fila", params.fila);
+  if (params.filtro !== "todas") sp.set("filtro", params.filtro);
+  const q = sp.toString();
+  return q ? `/partidas?${q}` : "/partidas";
+}
+
 export default async function MatchesPage({ searchParams }: PageProps<"/partidas">) {
-  const { filtro } = await searchParams;
+  const { filtro, fila } = await searchParams;
   const filter = FILTERS.some((f) => f.value === filtro) ? (filtro as string) : "todas";
+  const queue = QUEUES.find((q) => q.value === fila) ?? QUEUES[0];
 
   // Store any new games before listing (OP.GG only keeps the recent ones).
   const sync = await syncMatches().catch((e: unknown) => ({
@@ -26,7 +43,9 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
 
   let all: StoredMatch[];
   try {
-    all = await listStoredMatches();
+    const stored = await listStoredMatches();
+    const types: readonly string[] | null = queue.types;
+    all = types ? stored.filter((m) => types.includes(m.game_type)) : stored;
   } catch (e) {
     return (
       <p className="card p-5 text-sm text-loss">
@@ -56,7 +75,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
           </p>
         </div>
         <div className="flex gap-4 text-sm">
-          <Summary label="Salvas" value={String(all.length)} />
+          <Summary label={queue.value === "todas" ? "Salvas" : queue.label} value={String(all.length)} />
           <Summary
             label="Vitórias"
             value={pct(all.length ? wins / all.length : null, 0)}
@@ -70,17 +89,34 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
         <p className="text-xs text-warn">Não foi possível buscar partidas novas agora: {sync.error}</p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <Link
-            key={f.value}
-            href={f.value === "todas" ? "/partidas" : `/partidas?filtro=${f.value}`}
-            data-active={filter === f.value}
-            className="chip"
-          >
-            {f.label}
-          </Link>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <nav aria-label="Filtrar por fila" className="flex flex-wrap gap-2">
+          {QUEUES.map((q) => (
+            <Link
+              key={q.value}
+              href={hrefFor({ fila: q.value, filtro: filter })}
+              data-active={queue.value === q.value}
+              aria-current={queue.value === q.value ? "page" : undefined}
+              className="chip"
+            >
+              {q.label}
+            </Link>
+          ))}
+        </nav>
+        <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
+        <nav aria-label="Filtrar por análise" className="flex flex-wrap gap-2">
+          {FILTERS.map((f) => (
+            <Link
+              key={f.value}
+              href={hrefFor({ fila: queue.value, filtro: f.value })}
+              data-active={filter === f.value}
+              aria-current={filter === f.value ? "page" : undefined}
+              className="chip"
+            >
+              {f.label}
+            </Link>
+          ))}
+        </nav>
       </div>
 
       {list.length === 0 ? (
@@ -93,9 +129,11 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
             const hasAnalysis = !!m.analise?.trim();
             return (
               <li key={m.id}>
-                <Link
+                <MatchRow
                   href={`/partidas/${encodeURIComponent(m.id)}`}
-                  className={`card flex flex-wrap items-center gap-x-5 gap-y-2 border-l-4 p-3 transition-colors hover:border-gold/60 ${
+                  opggUrl={opggMatchUrl(m.id, m.played_at)}
+                  matchId={m.id}
+                  className={`card flex flex-wrap items-center gap-x-5 gap-y-2 border-l-4 p-3 ${
                     win ? "border-l-win" : "border-l-loss"
                   }`}
                 >
@@ -132,7 +170,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                   >
                     {hasAnalysis ? "✓ Analisada" : "Sem análise"}
                   </span>
-                </Link>
+                </MatchRow>
               </li>
             );
           })}
