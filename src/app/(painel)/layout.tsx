@@ -6,7 +6,7 @@ import { logout } from "../login/actions";
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   await requireSession();
   return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-4 sm:px-6">
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3 py-5">
         <Link href="/" className="text-sm font-semibold uppercase tracking-[0.25em] text-gold">
           LoL Painel
