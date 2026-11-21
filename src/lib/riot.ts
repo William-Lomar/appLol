@@ -204,6 +204,9 @@ export type TimelineDigest = {
   }[];
   myDeaths: {
     t: number; // seconds
+    /** Participant ids (see `players`) of the killer and the assisters. */
+    killerId: number | null;
+    assisterIds: number[];
     killer: string | null;
     killerPosition: string | null;
     assisters: string[];
@@ -211,7 +214,7 @@ export type TimelineDigest = {
     gank: boolean;
     shutdown: number;
   }[];
-  myKills: { t: number; victim: string; solo: boolean }[];
+  myKills: { t: number; victimId: number; victim: string; solo: boolean }[];
   /** Completed items (legendaries and boots) in purchase order. */
   items: { t: number; itemId: number }[];
   objectives: { t: number; team: "nós" | "eles"; kind: string; detail: string }[];
@@ -321,6 +324,8 @@ export async function buildTimelineDigest(
           const involved = [e.killerId, ...(e.assistingParticipantIds ?? [])];
           myDeaths.push({
             t,
+            killerId: e.killerId && byId.has(e.killerId) ? e.killerId : null,
+            assisterIds: (e.assistingParticipantIds ?? []).filter((id) => byId.has(id)),
             killer: label(e.killerId),
             killerPosition: e.killerId ? (POS_LABEL[byId.get(e.killerId)?.position ?? ""] ?? null) : null,
             assisters,
@@ -330,7 +335,12 @@ export async function buildTimelineDigest(
           });
         }
         if (e.killerId === me.id && e.victimId) {
-          myKills.push({ t, victim: label(e.victimId) ?? "?", solo: !(e.assistingParticipantIds ?? []).length });
+          myKills.push({
+            t,
+            victimId: e.victimId,
+            victim: label(e.victimId) ?? "?",
+            solo: !(e.assistingParticipantIds ?? []).length,
+          });
         }
       } else if (e.type === "ITEM_PURCHASED" && e.participantId === me.id && e.itemId) {
         purchases.push({ t, itemId: e.itemId });

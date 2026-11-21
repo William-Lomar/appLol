@@ -1,7 +1,8 @@
 import { getDDragonVersion, getItems, itemIconUrl } from "@/lib/ddragon";
 import { int } from "@/lib/format";
 import type { StoredMatch } from "@/lib/matches";
-import type { TimelineDigest } from "@/lib/riot";
+import { getChampions } from "@/lib/opgg/api";
+import type { DigestPlayer, TimelineDigest } from "@/lib/riot";
 import { getMatchTimeline } from "@/lib/timeline";
 
 function clock(s: number) {
@@ -20,6 +21,50 @@ function diffClass(n: number | null) {
 
 const POS: Record<string, string> = { TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "ADC", UTILITY: "Suporte" };
 
+const LANE_ICON = (pos: string) =>
+  `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${pos.toLowerCase()}.png`;
+
+/** Champion icon with the player's lane in the corner. */
+function PlayerIcon({
+  player,
+  keyById,
+  version,
+  size,
+}: {
+  player: DigestPlayer | undefined;
+  keyById: Map<number, string>;
+  version: string;
+  size: number;
+}) {
+  if (!player) return null;
+  const key = keyById.get(player.championId) ?? player.champion;
+  const lane = POS[player.position];
+  const badge = Math.max(16, Math.round(size * 0.56));
+  return (
+    <span className="relative inline-block shrink-0" style={{ width: size, height: size }} title={lane ? `${player.champion} (${lane})` : player.champion}>
+      <img
+        src={`https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${key}.png`}
+        alt={player.champion}
+        width={size}
+        height={size}
+        loading="lazy"
+        className="rounded-md"
+      />
+      {lane && (
+        <img
+          src={LANE_ICON(player.position)}
+          alt={lane}
+          width={badge}
+          height={badge}
+          loading="lazy"
+          className="absolute -right-1.5 -bottom-1.5 rounded-full bg-bg p-[2px] ring-1 ring-border"
+          style={{ width: badge, height: badge }}
+        />
+      )}
+    </span>
+  );
+}
+
 export async function MatchTimeline({ match }: { match: StoredMatch }) {
   const result = await getMatchTimeline(match);
   if (!result.ok) {
@@ -36,8 +81,14 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
       </section>
     );
   }
-  const [version, items] = await Promise.all([getDDragonVersion(), getItems().catch(() => ({}) as Awaited<ReturnType<typeof getItems>>)]);
+  const [version, items, champions] = await Promise.all([
+    getDDragonVersion(),
+    getItems().catch(() => ({}) as Awaited<ReturnType<typeof getItems>>),
+    getChampions().catch(() => []),
+  ]);
   const d = result.digest;
+  const keyById = new Map(champions.map((c) => [c.id, c.key]));
+  const playerById = new Map(d.players.map((p) => [p.id, p]));
   const opp = d.laneOpponent;
 
   return (
@@ -69,20 +120,35 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
           ) : (
             <ol className="flex flex-col gap-1.5">
               {d.myDeaths.map((x, i) => (
-                <li key={i} className="flex flex-wrap items-baseline gap-x-2 rounded-lg bg-surface-2 px-3 py-2 text-sm">
-                  <span className="w-11 shrink-0 font-mono text-xs text-loss">{clock(x.t)}</span>
-                  <span className="min-w-0 flex-1">
-                    {x.killer ?? "Torre/tropa"}
-                    {x.killerPosition && <span className="text-muted"> ({x.killerPosition})</span>}
-                    {x.assisters.length > 0 && <span className="text-muted"> + {x.assisters.join(", ")}</span>}
+                <li
+                  key={i}
+                  className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg bg-surface-2 px-3 py-2 text-sm"
+                >
+                  <span className="w-10 shrink-0 font-mono text-xs text-loss">{clock(x.t)}</span>
+                  {x.killerId ? (
+                    <PlayerIcon player={playerById.get(x.killerId)} keyById={keyById} version={version} size={38} />
+                  ) : (
+                    <span className="text-xs text-muted">Torre/tropa</span>
+                  )}
+                  {x.assisterIds.length > 0 && (
+                    <>
+                      <span aria-hidden className="text-muted">+</span>
+                      <span className="flex items-center gap-2">
+                        {x.assisterIds.map((id) => (
+                          <PlayerIcon key={id} player={playerById.get(id)} keyById={keyById} version={version} size={30} />
+                        ))}
+                      </span>
+                    </>
+                  )}
+                  <span className="ml-auto flex items-center gap-1.5 text-xs text-muted">
+                    {x.zone}
+                    {x.gank && (
+                      <span className="rounded bg-loss/15 px-1.5 text-[11px] font-medium text-loss">jungle</span>
+                    )}
+                    {!x.assisterIds.length && x.killerId && (
+                      <span className="rounded bg-warn/15 px-1.5 text-[11px] font-medium text-warn">solo</span>
+                    )}
                   </span>
-                  <span className="text-xs text-muted">{x.zone}</span>
-                  {x.gank && (
-                    <span className="rounded bg-loss/15 px-1.5 text-[11px] font-medium text-loss">jungle</span>
-                  )}
-                  {!x.assisters.length && x.killer && (
-                    <span className="rounded bg-warn/15 px-1.5 text-[11px] font-medium text-warn">solo</span>
-                  )}
                 </li>
               ))}
             </ol>

@@ -11,7 +11,7 @@ const getDigest = unstable_cache(
     const items = await getItems();
     return buildTimelineDigest(riotMatchId, (id) => isFinishedItem(items, id));
   },
-  ["riot-timeline-digest-v2"],
+  ["riot-timeline-digest-v3"],
   { revalidate: 60 * 60 * 24 * 30 },
 );
 
