@@ -4,7 +4,7 @@ import { ChampIcon } from "@/components/ChampIcon";
 import { Markdown } from "@/components/Markdown";
 import { POSITION_LABEL } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
-import { QUEUE_LABEL, dateTimeBR, duration, int } from "@/lib/format";
+import { QUEUE_LABEL, dateTimeBR, duration, int, opScore } from "@/lib/format";
 import { getStoredMatch } from "@/lib/matches";
 import { getChampions } from "@/lib/opgg/api";
 
@@ -53,7 +53,13 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
             <Stat label="Ouro" value={int(match.gold)} detail={`${int(Math.round(match.gold / minutes))}/min`} />
           )}
           {match.wards_placed != null && <Stat label="Sentinelas" value={String(match.wards_placed)} detail="colocadas" />}
-          {match.op_score_rank != null && <Stat label="OP Score" value={`${match.op_score_rank}º`} detail="no jogo" />}
+          {(match.op_score != null || match.op_score_rank != null) && (
+            <Stat
+              label="OP Score"
+              value={opScore(match.op_score)}
+              detail={match.op_score_rank ? `${match.op_score_rank}º de 10 no jogo` : "no jogo"}
+            />
+          )}
         </dl>
 
         {match.items.length > 0 && (

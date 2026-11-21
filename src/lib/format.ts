@@ -64,3 +64,15 @@ export function wrClass(v: number | null | undefined) {
   if (v <= 0.48) return "text-loss";
   return "text-fg";
 }
+
+/** OP.GG OP Score (0–10) with one decimal, pt-BR. */
+export function opScore(v: number | null | undefined) {
+  return v == null ? "—" : v.toFixed(1).replace(".", ",");
+}
+
+export function opScoreClass(v: number | null | undefined) {
+  if (v == null) return "text-muted";
+  if (v >= 7) return "text-gold-strong";
+  if (v >= 5) return "text-fg";
+  return "text-loss";
+}

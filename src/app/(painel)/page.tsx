@@ -10,6 +10,8 @@ import {
   dateTimeBR,
   duration,
   int,
+  opScore,
+  opScoreClass,
   pct,
   timeAgo,
   wrClass,
@@ -232,6 +234,16 @@ async function MatchesSection() {
                 </p>
                 <p>{int(p.stats.total_damage_dealt_to_champions)} dano</p>
               </div>
+              {!remake && (
+                <div className="min-w-16 text-center" title="Nota e posição do OP Score entre os 10 jogadores">
+                  <p className={`text-sm font-semibold ${opScoreClass(p.stats.op_score)}`}>
+                    {opScore(p.stats.op_score)}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {p.stats.op_score_rank ? `${p.stats.op_score_rank}º de 10` : "OP Score"}
+                  </p>
+                </div>
+              )}
               <div className="text-xs text-muted">
                 <p>{duration(m.game_length_second)}</p>
                 {p.position && <p>{POSITION_LABEL[p.position.toLowerCase() as keyof typeof POSITION_LABEL] ?? p.position}</p>}

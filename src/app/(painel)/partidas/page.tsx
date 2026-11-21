@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChampIcon } from "@/components/ChampIcon";
 import { POSITION_LABEL } from "@/lib/config";
 import { getDDragonVersion } from "@/lib/ddragon";
-import { QUEUE_LABEL, dateTimeBR, duration, pct, wrClass } from "@/lib/format";
+import { QUEUE_LABEL, dateTimeBR, duration, opScore, opScoreClass, pct, wrClass } from "@/lib/format";
 import { listStoredMatches, syncMatches, type StoredMatch } from "@/lib/matches";
 import { getChampions } from "@/lib/opgg/api";
 
@@ -114,6 +114,12 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                       {m.kills} / <span className="text-loss">{m.deaths}</span> / {m.assists}
                     </p>
                     <p className="text-xs text-muted">{kda.toFixed(2).replace(".", ",")} KDA</p>
+                  </div>
+                  <div className="min-w-16 text-center" title="Nota e posição do OP Score entre os 10 jogadores">
+                    <p className={`text-sm font-semibold ${opScoreClass(m.op_score)}`}>{opScore(m.op_score)}</p>
+                    <p className="text-xs text-muted">
+                      {m.op_score_rank ? `${m.op_score_rank}º de 10` : "OP Score"}
+                    </p>
                   </div>
                   <div className="text-xs text-muted">
                     <p>{dateTimeBR(m.played_at)}</p>

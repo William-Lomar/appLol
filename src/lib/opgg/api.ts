@@ -119,6 +119,7 @@ export type Match = {
       neutral_minion_kill: number;
       total_damage_dealt_to_champions: number;
       op_score_rank: number;
+      op_score: number | null;
       gold_earned: number;
       ward_place: number;
     };
@@ -136,12 +137,12 @@ export const getMatches = unstable_cache(
       desired_output_fields: [
         "data.game_history[].{id,created_at,game_type,game_length_second}",
         "data.game_history[].participants[].{champion_id,champion_name,position,items[],items_names[]}",
-        "data.game_history[].participants[].stats.{kill,death,assist,result,minion_kill,neutral_minion_kill,total_damage_dealt_to_champions,op_score_rank,gold_earned,ward_place}",
+        "data.game_history[].participants[].stats.{kill,death,assist,result,minion_kill,neutral_minion_kill,total_damage_dealt_to_champions,op_score,op_score_rank,gold_earned,ward_place}",
       ],
     });
     return r.data.game_history ?? [];
   },
-  ["opgg-matches-v2"],
+  ["opgg-matches-v3"],
   { revalidate: 60 * 5 },
 );
 

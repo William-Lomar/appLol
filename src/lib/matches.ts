@@ -20,6 +20,7 @@ export type StoredMatch = {
   gold: number | null;
   wards_placed: number | null;
   op_score_rank: number | null;
+  op_score: number | null;
   items: number[];
   items_names: string[];
   analise: string | null;
@@ -58,6 +59,7 @@ export async function storeMatches(matches: Match[]): Promise<number> {
         gold: p.stats.gold_earned ?? null,
         wards_placed: p.stats.ward_place ?? null,
         op_score_rank: p.stats.op_score_rank ?? null,
+        op_score: p.stats.op_score ?? null,
         items: p.items ?? [],
         items_names: p.items_names ?? [],
       };
@@ -69,22 +71,24 @@ export async function storeMatches(matches: Match[]): Promise<number> {
   const inserted = (await sql`
     INSERT INTO matches (
       id, username, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-      kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, items, items_names
+      kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, items, items_names
     )
     SELECT
       r.id, ${owner()}, r.played_at, r.game_type, r.duration_s, r.champion_id, r.champion_name, r.position, r.result,
-      r.kills, r.deaths, r.assists, r.cs, r.damage, r.gold, r.wards_placed, r.op_score_rank,
+      r.kills, r.deaths, r.assists, r.cs, r.damage, r.gold, r.wards_placed, r.op_score_rank, r.op_score,
       ARRAY(SELECT jsonb_array_elements_text(r.items)::int),
       ARRAY(SELECT jsonb_array_elements_text(r.items_names))
     FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(
       id text, played_at timestamptz, game_type text, duration_s int, champion_id int, champion_name text,
       position text, result text, kills int, deaths int, assists int, cs int, damage int, gold int,
-      wards_placed int, op_score_rank int, items jsonb, items_names jsonb
+      wards_placed int, op_score_rank int, op_score real, items jsonb, items_names jsonb
     )
-    ON CONFLICT (id) DO NOTHING
+    -- Never touches the analysis; only fills the score on rows stored before it existed.
+    ON CONFLICT (id) DO UPDATE SET op_score = EXCLUDED.op_score
+      WHERE matches.op_score IS NULL AND EXCLUDED.op_score IS NOT NULL
     RETURNING id
   `) as { id: string }[];
-  return inserted.length;
+  return inserted.length; // new rows plus backfilled scores
 }
 
 /** Fetches recent matches from OP.GG and stores the new ones. Never throws. */
@@ -103,7 +107,7 @@ export async function listStoredMatches(limit = 200): Promise<StoredMatch[]> {
   const sql = getSql();
   return (await sql`
     SELECT id, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, items, items_names,
+           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, items, items_names,
            analise, analise_updated_at
     FROM matches
     WHERE username = ${owner()}
@@ -117,7 +121,7 @@ export async function getStoredMatch(id: string): Promise<StoredMatch | null> {
   const sql = getSql();
   const rows = (await sql`
     SELECT id, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, items, items_names,
+           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, items, items_names,
            analise, analise_updated_at
     FROM matches
     WHERE username = ${owner()} AND id = ${id}
