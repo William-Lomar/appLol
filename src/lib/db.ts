@@ -49,6 +49,8 @@ const SCHEMA = [
   // OP.GG-style tag: 'MVP' (best OP Score of the winning team) or 'ACE' (best of the losing team).
   `ALTER TABLE matches ADD COLUMN IF NOT EXISTS badge text`,
   `ALTER TABLE matches ADD COLUMN IF NOT EXISTS badge_checked_at timestamptz`,
+  // Riot match id (e.g. BR1_123), found from the game end time and duration.
+  `ALTER TABLE matches ADD COLUMN IF NOT EXISTS riot_match_id text`,
 ];
 
 /** Creates the schema on first use (idempotent). */

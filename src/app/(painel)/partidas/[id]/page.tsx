@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ChampIcon } from "@/components/ChampIcon";
 import { Markdown } from "@/components/Markdown";
 import { MatchBadge } from "@/components/MatchBadge";
+import { MatchTimeline } from "@/components/MatchTimeline";
 import { POSITION_LABEL, opggMatchUrl } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, int, opScore } from "@/lib/format";
@@ -94,6 +96,17 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
           </div>
         )}
       </section>
+
+      <Suspense
+        fallback={
+          <section className="card p-5">
+            <h2 className="text-lg font-semibold">Linha do tempo</h2>
+            <p className="mt-2 animate-pulse text-sm text-muted">Carregando da API da Riot…</p>
+          </section>
+        }
+      >
+        <MatchTimeline match={match} />
+      </Suspense>
 
       <section className="card p-5">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">

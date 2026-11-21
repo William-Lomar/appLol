@@ -65,3 +65,40 @@ export const getRunes = unstable_cache(
   ["ddragon-runes-v1"],
   { revalidate: 60 * 60 * 12 },
 );
+
+export type ItemInfo = { name: string; total: number; upgradable: boolean; boots: boolean; consumable: boolean };
+
+/** Item names and costs (pt_BR), used to tell finished items from components. */
+export const getItems = unstable_cache(
+  async (): Promise<Record<number, ItemInfo>> => {
+    const version = await getDDragonVersion();
+    const res = await fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/pt_BR/item.json`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = (await res.json()) as {
+      data: Record<string, { name: string; gold: { total: number }; into?: string[]; tags?: string[] }>;
+    };
+    const out: Record<number, ItemInfo> = {};
+    for (const [id, it] of Object.entries(data.data)) {
+      out[Number(id)] = {
+        name: it.name,
+        total: it.gold.total,
+        upgradable: !!it.into?.length,
+        boots: !!it.tags?.includes("Boots"),
+        consumable: !!it.tags?.includes("Consumable") || !!it.tags?.includes("Trinket"),
+      };
+    }
+    return out;
+  },
+  ["ddragon-items-v1"],
+  { revalidate: 60 * 60 * 12 },
+);
+
+/** Legendary items (no further upgrade, ≥ 2000 gold) and tier-2 boots count as "finished". */
+export function isFinishedItem(items: Record<number, ItemInfo>, id: number) {
+  const it = items[id];
+  if (!it || it.consumable) return false;
+  if (it.boots) return it.total >= 900;
+  return !it.upgradable && it.total >= 2000;
+}

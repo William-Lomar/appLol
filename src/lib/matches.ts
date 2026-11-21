@@ -45,6 +45,7 @@ export type StoredMatch = {
   op_score_rank: number | null;
   op_score: number | null;
   badge: Badge | null;
+  riot_match_id: string | null;
   items: number[];
   items_names: string[];
   analise: string | null;
@@ -183,7 +184,7 @@ export async function listStoredMatches(limit = 200): Promise<StoredMatch[]> {
   const sql = getSql();
   return (await sql`
     SELECT id, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, items, items_names,
+           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, riot_match_id, items, items_names,
            analise, analise_updated_at
     FROM matches
     WHERE username = ${owner()}
@@ -197,7 +198,7 @@ export async function getStoredMatch(id: string): Promise<StoredMatch | null> {
   const sql = getSql();
   const rows = (await sql`
     SELECT id, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, items, items_names,
+           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, riot_match_id, items, items_names,
            analise, analise_updated_at
     FROM matches
     WHERE username = ${owner()} AND id = ${id}

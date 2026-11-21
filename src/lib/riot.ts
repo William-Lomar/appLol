@@ -1,0 +1,347 @@
+import "server-only";
+import { unstable_cache } from "next/cache";
+import { SUMMONER } from "./config";
+
+/** BR accounts and matches live in the "americas" routing region. */
+const HOST = "https://americas.api.riotgames.com";
+const MONTH = 60 * 60 * 24 * 30;
+
+export class RiotError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+export function hasRiotKey() {
+  return !!process.env.RIOT_KEY;
+}
+
+async function riot<T>(path: string, attempt = 0): Promise<T> {
+  const key = process.env.RIOT_KEY;
+  if (!key) throw new RiotError("RIOT_KEY não está configurada.", 0);
+  const res = await fetch(`${HOST}${path}`, {
+    headers: { "X-Riot-Token": key },
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (res.status === 429 && attempt < 2) {
+    const wait = Number(res.headers.get("retry-after") ?? "2");
+    await new Promise((r) => setTimeout(r, Math.min(wait, 10) * 1000));
+    return riot<T>(path, attempt + 1);
+  }
+  if (!res.ok) {
+    const hint =
+      res.status === 401 || res.status === 403
+        ? "chave da Riot inválida ou expirada (chaves de desenvolvimento valem 24 h)"
+        : `HTTP ${res.status}`;
+    throw new RiotError(`Riot API: ${hint}`, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+export const getPuuid = unstable_cache(
+  async (): Promise<string> => {
+    const a = await riot<{ puuid: string }>(
+      `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(SUMMONER.gameName)}/${encodeURIComponent(SUMMONER.tagLine)}`,
+    );
+    return a.puuid;
+  },
+  ["riot-puuid-v1", SUMMONER.gameName, SUMMONER.tagLine],
+  { revalidate: MONTH },
+);
+
+// ---------- Match (only the fields we use) ----------
+
+export type RiotParticipant = {
+  participantId: number;
+  puuid: string;
+  teamId: number;
+  championId: number;
+  championName: string;
+  teamPosition: string;
+  riotIdGameName: string;
+};
+
+export type RiotMatchInfo = {
+  matchId: string;
+  gameCreation: number;
+  gameDuration: number;
+  queueId: number;
+  participants: RiotParticipant[];
+};
+
+const getRiotMatchInfo = unstable_cache(
+  async (matchId: string): Promise<RiotMatchInfo> => {
+    const m = await riot<{ metadata: { matchId: string }; info: RiotMatchInfo }>(`/lol/match/v5/matches/${matchId}`);
+    return {
+      matchId: m.metadata.matchId,
+      gameCreation: m.info.gameCreation,
+      gameDuration: m.info.gameDuration,
+      queueId: m.info.queueId,
+      participants: m.info.participants.map((p) => ({
+        participantId: p.participantId,
+        puuid: p.puuid,
+        teamId: p.teamId,
+        championId: p.championId,
+        championName: p.championName,
+        teamPosition: p.teamPosition,
+        riotIdGameName: p.riotIdGameName,
+      })),
+    };
+  },
+  ["riot-match-info-v1"],
+  { revalidate: MONTH },
+);
+
+/**
+ * OP.GG's created_at is the game's END (Riot gameCreation + gameDuration), so we search
+ * a window before it and confirm by duration and champion.
+ */
+export async function findRiotMatchId(endedAt: string, durationS: number, championId: number) {
+  const puuid = await getPuuid();
+  const endMs = new Date(endedAt).getTime();
+  const end = Math.floor(endMs / 1000);
+  // Riot's time filter is loose, so search a wide window and confirm each candidate.
+  const ids = await riot<string[]>(
+    `/lol/match/v5/matches/by-puuid/${puuid}/ids?startTime=${end - durationS - 3600}&endTime=${end + 3600}&count=20`,
+  );
+  for (const id of ids) {
+    const info = await getRiotMatchInfo(id);
+    const me = info.participants.find((p) => p.puuid === puuid);
+    const riotEnd = info.gameCreation + info.gameDuration * 1000;
+    if (
+      me?.championId === championId &&
+      Math.abs(info.gameDuration - durationS) <= 3 &&
+      Math.abs(riotEnd - endMs) < 5 * 60 * 1000
+    ) {
+      return id;
+    }
+  }
+  return null;
+}
+
+// ---------- Timeline digest ----------
+
+type Frame = {
+  timestamp: number;
+  participantFrames: Record<
+    string,
+    {
+      participantId: number;
+      totalGold: number;
+      level: number;
+      xp: number;
+      minionsKilled: number;
+      jungleMinionsKilled: number;
+      position?: { x: number; y: number };
+    }
+  >;
+  events: TimelineEvent[];
+};
+
+type TimelineEvent = {
+  type: string;
+  timestamp: number;
+  participantId?: number;
+  killerId?: number;
+  victimId?: number;
+  assistingParticipantIds?: number[];
+  position?: { x: number; y: number };
+  itemId?: number;
+  beforeId?: number;
+  afterId?: number;
+  monsterType?: string;
+  monsterSubType?: string;
+  killerTeamId?: number;
+  teamId?: number;
+  buildingType?: string;
+  towerType?: string;
+  laneType?: string;
+  bounty?: number;
+  shutdownBounty?: number;
+};
+
+export type DigestPlayer = { id: number; champion: string; championId: number; team: number; position: string };
+
+export type TimelineDigest = {
+  matchId: string;
+  durationS: number;
+  me: DigestPlayer;
+  laneOpponent: DigestPlayer | null;
+  players: DigestPlayer[];
+  /** One entry per minute. */
+  minutes: {
+    minute: number;
+    teamGoldDiff: number; // my team − enemy team
+    myGold: number;
+    oppGold: number | null;
+    myCs: number;
+    oppCs: number | null;
+    myLevel: number;
+    oppLevel: number | null;
+  }[];
+  myDeaths: {
+    t: number; // seconds
+    killer: string | null;
+    killerPosition: string | null;
+    assisters: string[];
+    zone: string;
+    gank: boolean;
+    shutdown: number;
+  }[];
+  myKills: { t: number; victim: string; solo: boolean }[];
+  /** Completed items (legendaries and boots) in purchase order. */
+  items: { t: number; itemId: number }[];
+  objectives: { t: number; team: "nós" | "eles"; kind: string; detail: string }[];
+  firstBlood: { t: number; team: "nós" | "eles"; byMe: boolean; onMe: boolean } | null;
+};
+
+/** Rough Summoner's Rift zone from map coordinates (0–14820, blue base bottom-left). */
+function zoneOf(pos: { x: number; y: number } | undefined, myTeam: number): string {
+  if (!pos) return "desconhecido";
+  const { x, y } = pos;
+  if (x < 4200 && y < 4200) return myTeam === 100 ? "base aliada" : "base inimiga";
+  if (x > 10600 && y > 10600) return myTeam === 200 ? "base aliada" : "base inimiga";
+  if (y < 2600 || x > 12200) return "rota inferior";
+  if (x < 2600 || y > 12200) return "rota superior";
+  if (Math.abs(x - y) < 1400) return "rota do meio";
+  if (Math.abs(x + y - 14800) < 1500) return "rio";
+  const blueSide = x + y < 14800;
+  const ownSide = (blueSide && myTeam === 100) || (!blueSide && myTeam === 200);
+  return ownSide ? "selva aliada" : "selva inimiga";
+}
+
+const POS_LABEL: Record<string, string> = {
+  TOP: "Top",
+  JUNGLE: "Jungle",
+  MIDDLE: "Mid",
+  BOTTOM: "ADC",
+  UTILITY: "Suporte",
+};
+
+const MONSTER_LABEL: Record<string, string> = {
+  DRAGON: "Dragão",
+  BARON_NASHOR: "Barão",
+  RIFTHERALD: "Arauto",
+  HORDE: "Vastilarva",
+  ATAKHAN: "Atakhan",
+};
+
+const DRAGON_LABEL: Record<string, string> = {
+  FIRE_DRAGON: "Infernal",
+  WATER_DRAGON: "Oceano",
+  EARTH_DRAGON: "Montanha",
+  AIR_DRAGON: "Nuvem",
+  HEXTECH_DRAGON: "Hextec",
+  CHEMTECH_DRAGON: "Quimtec",
+  ELDER_DRAGON: "Ancião",
+};
+
+export async function buildTimelineDigest(
+  matchId: string,
+  isCompletedItem: (id: number) => boolean,
+): Promise<TimelineDigest> {
+  const [puuid, info] = await Promise.all([getPuuid(), getRiotMatchInfo(matchId)]);
+  const tl = await riot<{ info: { frames: Frame[] } }>(`/lol/match/v5/matches/${matchId}/timeline`);
+
+  const players: DigestPlayer[] = info.participants.map((p) => ({
+    id: p.participantId,
+    champion: p.championName,
+    championId: p.championId,
+    team: p.teamId,
+    position: p.teamPosition,
+  }));
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const meRaw = info.participants.find((p) => p.puuid === puuid);
+  if (!meRaw) throw new Error("Jogador não encontrado nesta partida.");
+  const me = byId.get(meRaw.participantId)!;
+  const laneOpponent =
+    players.find((p) => p.team !== me.team && p.position === me.position && me.position !== "") ?? null;
+  const enemyJungler = players.find((p) => p.team !== me.team && p.position === "JUNGLE");
+  const side = (team: number | undefined): "nós" | "eles" => (team === me.team ? "nós" : "eles");
+  const label = (id: number | undefined) => (id ? (byId.get(id)?.champion ?? null) : null);
+
+  const minutes: TimelineDigest["minutes"] = tl.info.frames.map((f) => {
+    let diff = 0;
+    for (const pf of Object.values(f.participantFrames)) {
+      diff += byId.get(pf.participantId)?.team === me.team ? pf.totalGold : -pf.totalGold;
+    }
+    const mine = f.participantFrames[String(me.id)];
+    const opp = laneOpponent ? f.participantFrames[String(laneOpponent.id)] : undefined;
+    return {
+      minute: Math.round(f.timestamp / 60000),
+      teamGoldDiff: diff,
+      myGold: mine.totalGold,
+      oppGold: opp?.totalGold ?? null,
+      myCs: mine.minionsKilled + mine.jungleMinionsKilled,
+      oppCs: opp ? opp.minionsKilled + opp.jungleMinionsKilled : null,
+      myLevel: mine.level,
+      oppLevel: opp?.level ?? null,
+    };
+  });
+
+  const myDeaths: TimelineDigest["myDeaths"] = [];
+  const myKills: TimelineDigest["myKills"] = [];
+  const purchases: { t: number; itemId: number }[] = [];
+  const objectives: TimelineDigest["objectives"] = [];
+  let firstBlood: TimelineDigest["firstBlood"] = null;
+
+  for (const f of tl.info.frames) {
+    for (const e of f.events) {
+      const t = Math.round(e.timestamp / 1000);
+      if (e.type === "CHAMPION_KILL") {
+        const killerTeam = e.killerId ? byId.get(e.killerId)?.team : e.victimId ? (byId.get(e.victimId)!.team === 100 ? 200 : 100) : undefined;
+        if (!firstBlood && e.killerId) {
+          firstBlood = { t, team: side(killerTeam), byMe: e.killerId === me.id, onMe: e.victimId === me.id };
+        }
+        if (e.victimId === me.id) {
+          const assisters = (e.assistingParticipantIds ?? []).map((id) => label(id)).filter((c): c is string => !!c);
+          const involved = [e.killerId, ...(e.assistingParticipantIds ?? [])];
+          myDeaths.push({
+            t,
+            killer: label(e.killerId),
+            killerPosition: e.killerId ? (POS_LABEL[byId.get(e.killerId)?.position ?? ""] ?? null) : null,
+            assisters,
+            zone: zoneOf(e.position, me.team),
+            gank: !!enemyJungler && involved.includes(enemyJungler.id),
+            shutdown: e.shutdownBounty ?? 0,
+          });
+        }
+        if (e.killerId === me.id && e.victimId) {
+          myKills.push({ t, victim: label(e.victimId) ?? "?", solo: !(e.assistingParticipantIds ?? []).length });
+        }
+      } else if (e.type === "ITEM_PURCHASED" && e.participantId === me.id && e.itemId) {
+        purchases.push({ t, itemId: e.itemId });
+      } else if (e.type === "ITEM_UNDO" && e.participantId === me.id && e.beforeId) {
+        const idx = purchases.map((p) => p.itemId).lastIndexOf(e.beforeId);
+        if (idx >= 0) purchases.splice(idx, 1);
+      } else if (e.type === "ELITE_MONSTER_KILL" && e.monsterType) {
+        const kind = MONSTER_LABEL[e.monsterType] ?? e.monsterType;
+        const detail = e.monsterType === "DRAGON" ? (DRAGON_LABEL[e.monsterSubType ?? ""] ?? "") : "";
+        objectives.push({ t, team: side(e.killerTeamId), kind, detail });
+      } else if (e.type === "BUILDING_KILL") {
+        // teamId is the team that LOST the building.
+        const lane = e.laneType === "TOP_LANE" ? "top" : e.laneType === "MID_LANE" ? "mid" : "bot";
+        const kind = e.buildingType === "INHIBITOR_BUILDING" ? "Inibidor" : "Torre";
+        objectives.push({ t, team: e.teamId === me.team ? "eles" : "nós", kind, detail: lane });
+      }
+    }
+  }
+
+  return {
+    matchId,
+    durationS: info.gameDuration,
+    me,
+    laneOpponent,
+    players,
+    minutes,
+    myDeaths,
+    myKills,
+    items: purchases.filter((p) => isCompletedItem(p.itemId)),
+    objectives,
+    firstBlood,
+  };
+}
