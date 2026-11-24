@@ -117,8 +117,8 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
         )}
       </div>
 
-      {/* Phone: columns side by side, scrolling sideways. Desktop: five columns. */}
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 xl:grid-cols-5">
+      {/* Phone: one lane per row. Tablet/desktop: lanes side by side. */}
+      <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {MY_POSITIONS.map((pos) => (
           <LaneColumn
             key={pos}
@@ -133,7 +133,6 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
           />
         ))}
       </div>
-      <p className="text-xs text-muted sm:hidden">Deslize para o lado para ver as outras rotas.</p>
     </div>
   );
 }
@@ -170,7 +169,7 @@ function LaneColumn({
   }
 
   return (
-    <section className="card flex w-[78%] shrink-0 snap-start flex-col gap-3 p-3 sm:w-auto">
+    <section className="card flex flex-col gap-3 p-3">
       <header className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-semibold">
           <LaneIcon lane={pos} size={20} />
