@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
 import { Lane } from "@/components/Lane";
+import { ServerToast } from "@/components/Toasts";
 import { isPosition } from "@/lib/config";
 import { getDDragonVersion, getRunes, itemIconUrl, type RuneInfo } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
@@ -147,9 +148,30 @@ async function Results({
   const favIds = new Set(favorites.map((c) => c.id));
   const best = results[0]?.score != null ? results[0] : null;
   const tip = results.find((r) => r.vs?.tip)?.vs?.tip;
+  const failed = results.filter((r) => r.vsError);
+  const toastId = `matchup-${position}-${opponent?.id ?? 0}-${ally?.id ?? 0}-${allyPosition}`;
 
   return (
     <section className="flex flex-col gap-4">
+      {failed.length > 0 ? (
+        <ServerToast
+          id={toastId}
+          kind="error"
+          title={`Falha ao consultar o OP.GG (${failed.length} de ${results.length})`}
+          description={`${failed.map((r) => r.champion.name).join(", ")}: ${failed[0].vsError}`}
+        />
+      ) : (
+        <ServerToast
+          id={toastId}
+          kind="success"
+          title="Comparação atualizada"
+          description={
+            best
+              ? `Melhor escolha: ${best.champion.name} (${pct(best.score)})`
+              : "Sem dados suficientes para uma estimativa."
+          }
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-muted">
           Seus <Lane lane={position} className="text-fg" />

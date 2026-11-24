@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SyncToasts } from "@/components/SyncToasts";
+import { ServerToast } from "@/components/Toasts";
 import { Lane } from "@/components/Lane";
 import { ChampIcon } from "@/components/ChampIcon";
 import { MatchBadge } from "@/components/MatchBadge";
@@ -49,9 +51,11 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
     const types: readonly string[] | null = queue.types;
     all = types ? stored.filter((m) => types.includes(m.game_type)) : stored;
   } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
     return (
       <p className="card p-5 text-sm text-loss">
-        Não foi possível ler o banco de dados: {e instanceof Error ? e.message : String(e)}
+        <ServerToast id="partidas-db" kind="error" title="Erro ao ler o banco de dados" description={message} />
+        Não foi possível ler o banco de dados: {message}
       </p>
     );
   }
@@ -87,6 +91,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
         </div>
       </div>
 
+      <SyncToasts stored={sync.stored} error={sync.error} />
       {sync.error && (
         <p className="text-xs text-warn">Não foi possível buscar partidas novas agora: {sync.error}</p>
       )}

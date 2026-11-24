@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { notify } from "./Toasts";
 
 type MenuState = { x: number; y: number } | null;
 
@@ -25,7 +26,6 @@ export function MatchRow({
 }) {
   const router = useRouter();
   const [menu, setMenu] = useState<MenuState>(null);
-  const [copied, setCopied] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   // iPhone has no right-click: a long press opens the same menu.
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
@@ -99,15 +99,15 @@ export function MatchRow({
   }
 
   async function copy(text: string, label: string) {
+    setMenu(null);
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(label);
-      setTimeout(() => setCopied(null), 1500);
-    } catch {
-      // clipboard blocked; nothing else to do
+      notify("success", `${label} copiado`, undefined, `copy-${label}`);
+    } catch (e) {
+      notify("error", `Não foi possível copiar: ${label}`, e instanceof Error ? e.message : String(e));
     }
-    setMenu(null);
   }
+
 
   const item =
     "flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-sm outline-none hover:bg-surface-2 focus:bg-surface-2";
@@ -145,11 +145,6 @@ export function MatchRow({
       >
         OP.GG ↗
       </a>
-      {copied && (
-        <span className="pointer-events-none absolute -top-3 right-3 z-20 rounded-md bg-hextech px-2 py-0.5 text-xs font-medium text-bg">
-          {copied} copiado
-        </span>
-      )}
 
       {menu && (
         <div
@@ -189,10 +184,10 @@ export function MatchRow({
           >
             Abrir no OP.GG <span className="ml-auto text-muted">↗</span>
           </button>
-          <button role="menuitem" className={item} onClick={() => copy(opggUrl, "Link")}>
+          <button role="menuitem" className={item} onClick={() => copy(opggUrl, "Link do OP.GG")}>
             Copiar link do OP.GG
           </button>
-          <button role="menuitem" className={item} onClick={() => copy(matchId, "ID")}>
+          <button role="menuitem" className={item} onClick={() => copy(matchId, "ID da partida")}>
             Copiar ID da partida
           </button>
         </div>

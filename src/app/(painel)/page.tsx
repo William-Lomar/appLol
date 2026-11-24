@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SyncToasts } from "@/components/SyncToasts";
+import { ServerToast } from "@/components/Toasts";
 import { Lane } from "@/components/Lane";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
@@ -51,11 +53,13 @@ export default function DashboardPage() {
 }
 
 function SectionError({ title, error }: { title: string; error: unknown }) {
+  const message = error instanceof Error ? error.message : String(error);
   return (
     <section className="card p-5">
+      <ServerToast id={`load-${title}`} kind="error" title={`Erro ao carregar: ${title}`} description={message} />
       <h2 className="font-semibold">{title}</h2>
       <p className="mt-2 text-sm text-loss">
-        Não foi possível carregar do OP.GG: {error instanceof Error ? error.message : String(error)}
+        Não foi possível carregar: {message}
       </p>
     </section>
   );
@@ -181,12 +185,14 @@ async function FavoritesSection() {
 
 async function MatchesSection() {
   let badges = new Map<string, Badge>();
+  let syncInfo: { stored: number; error?: string } = { stored: 0 };
   let matches;
   let maps;
   try {
     // Also stores new games in the database (never throws on DB errors).
     const [sync, m] = await Promise.all([syncMatches(), championMap()]);
     matches = sync.matches.slice(0, 10);
+    syncInfo = { stored: sync.stored, error: sync.error };
     badges = await getBadges(matches.map((x) => x.id)).catch(() => new Map());
     maps = m;
   } catch (e) {
@@ -198,6 +204,7 @@ async function MatchesSection() {
 
   return (
     <section>
+      <SyncToasts {...syncInfo} />
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">Últimas partidas</h2>
         <span className="text-sm text-muted">

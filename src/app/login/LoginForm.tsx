@@ -1,10 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { notify } from "@/components/Toasts";
 import { login, type LoginState } from "./actions";
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
+
+  useEffect(() => {
+    if (state.error) notify("error", "Não foi possível entrar", state.error, `login-${state.at}`);
+  }, [state.error, state.at]);
 
   return (
     <form action={action} className="flex flex-col gap-4">

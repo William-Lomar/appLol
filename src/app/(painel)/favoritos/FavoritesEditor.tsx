@@ -21,6 +21,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChampionPicker, TierBadge, iconUrl, type PickerData } from "@/components/ChampionPicker";
 import { LaneIcon } from "@/components/Lane";
+import { notify } from "@/components/Toasts";
 import { MY_POSITIONS, POSITION_LABEL } from "@/lib/config";
 import type { Favorites } from "@/lib/favorites";
 import type { Position } from "@/lib/opgg/api";
@@ -55,9 +56,11 @@ export function FavoritesEditor({ picker, initial }: { picker: PickerData; initi
     if (r.ok) {
       setSaveState("saved");
       setError(null);
+      notify("success", "Favoritos salvos", undefined, "favoritos-save");
     } else {
       setSaveState("error");
       setError(r.error);
+      notify("error", "Erro ao salvar favoritos", r.error, "favoritos-save");
     }
   }, []);
 

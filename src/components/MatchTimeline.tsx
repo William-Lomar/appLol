@@ -4,6 +4,7 @@ import type { StoredMatch } from "@/lib/matches";
 import { getChampions } from "@/lib/opgg/api";
 import type { TimelineDigest } from "@/lib/riot";
 import { DeathList } from "./DeathList";
+import { ServerToast } from "./Toasts";
 import { getMatchTimeline } from "@/lib/timeline";
 
 function clock(s: number) {
@@ -39,6 +40,9 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
           : `Não foi possível carregar a linha do tempo: ${result.message}`;
     return (
       <section className="card p-5">
+        {result.reason !== "no-key" && (
+          <ServerToast id={`timeline-${match.id}`} kind="error" title="Erro na linha do tempo" description={msg} />
+        )}
         <h2 className="text-lg font-semibold">Linha do tempo</h2>
         <p className="mt-2 text-sm text-muted">{msg}</p>
       </section>
