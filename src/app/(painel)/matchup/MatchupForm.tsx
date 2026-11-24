@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
 import { ChampionPicker, type PickerChampion, type PickerData } from "@/components/ChampionPicker";
+import { LaneIcon } from "@/components/Lane";
 import type { Position } from "@/lib/opgg/api";
 
 const LABEL: Record<Position, string> = {
@@ -12,7 +13,7 @@ const LABEL: Record<Position, string> = {
   adc: "ADC",
   support: "Suporte",
 };
-const MY_POSITIONS: Position[] = ["top", "mid", "adc", "support"];
+const MY_POSITIONS: Position[] = ["top", "jungle", "mid", "adc", "support"];
 const ALL_POSITIONS: Position[] = ["top", "jungle", "mid", "adc", "support"];
 const DEFAULT_ALLY: Record<Position, Position> = {
   adc: "support",
@@ -61,7 +62,8 @@ export function MatchupForm({ picker, initial }: { picker: PickerData; initial: 
     <div className="card flex flex-col gap-4 p-4 sm:gap-5 sm:p-5" aria-busy={pending}>
       <fieldset>
         <legend className="mb-2 text-sm text-muted">Sua rota</legend>
-        <div className="flex flex-wrap gap-2">
+        {/* Phone: 5 columns with the icon above the name. sm+: inline chips. */}
+        <div className="grid grid-cols-5 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
           {MY_POSITIONS.map((p) => (
             <button
               key={p}
@@ -69,8 +71,9 @@ export function MatchupForm({ picker, initial }: { picker: PickerData; initial: 
               onClick={() => setPosition(p)}
               data-active={p === state.position}
               aria-pressed={p === state.position}
-              className="chip min-h-10 px-4"
+              className="chip min-h-14 flex-col justify-center gap-1 px-1 text-xs sm:min-h-10 sm:flex-row sm:gap-1.5 sm:px-4 sm:text-sm"
             >
+              <LaneIcon lane={p} size={18} />
               {LABEL[p]}
             </button>
           ))}
@@ -92,30 +95,30 @@ export function MatchupForm({ picker, initial }: { picker: PickerData; initial: 
         </div>
         <div className="flex flex-col gap-1.5 text-sm">
           <span className="text-muted">Aliado (opcional)</span>
-          <div className="flex gap-2">
-            <div className="min-w-0 flex-1">
-              <ChampionPicker
-                data={picker}
-                value={state.ally}
-                onSelect={(c) => go({ ...state, ally: c })}
-                defaultRole={state.allyPosition}
-                placeholder="Escolher aliado"
-                title="Aliado"
-                allowClear
-              />
-            </div>
-            <select
-              value={state.allyPosition}
-              onChange={(e) => go({ ...state, allyPosition: e.target.value as Position })}
-              aria-label="Rota do aliado"
-              className="input w-28 sm:w-32"
-            >
-              {ALL_POSITIONS.filter((p) => p !== state.position).map((p) => (
-                <option key={p} value={p}>
-                  {LABEL[p]}
-                </option>
-              ))}
-            </select>
+          <ChampionPicker
+            data={picker}
+            value={state.ally}
+            onSelect={(c) => go({ ...state, ally: c })}
+            defaultRole={state.allyPosition}
+            placeholder="Escolher aliado"
+            title="Aliado"
+            allowClear
+          />
+          <div role="radiogroup" aria-label="Rota do aliado" className="mt-1 grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap">
+            {ALL_POSITIONS.filter((p) => p !== state.position).map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={p === state.allyPosition}
+                data-active={p === state.allyPosition}
+                onClick={() => p !== state.allyPosition && go({ ...state, allyPosition: p })}
+                className="chip min-h-12 flex-col justify-center gap-0.5 px-1 text-[11px] sm:min-h-9 sm:flex-row sm:gap-1.5 sm:px-3 sm:text-xs"
+              >
+                <LaneIcon lane={p} size={16} />
+                {LABEL[p]}
+              </button>
+            ))}
           </div>
         </div>
       </div>

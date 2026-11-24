@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LaneIcon } from "./Lane";
 
 export type PickerChampion = { id: number; key: string; name: string };
 export type PickerRole = "top" | "jungle" | "mid" | "adc" | "support";
@@ -203,8 +204,9 @@ export function ChampionPicker({
                   aria-selected={role === t.value}
                   data-active={role === t.value}
                   onClick={() => setRole(t.value)}
-                  className="chip"
+                  className="chip gap-1.5"
                 >
+                  {t.value !== "all" && <LaneIcon lane={t.value} size={16} />}
                   {t.label}
                 </button>
               ))}

@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { Lane } from "@/components/Lane";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
 import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
-import { MY_POSITIONS, POSITION_LABEL, SUMMONER, opggMatchUrl, opggProfileUrl } from "@/lib/config";
+import { MY_POSITIONS, SUMMONER, opggMatchUrl, opggProfileUrl } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
 import {
@@ -148,7 +149,7 @@ async function FavoritesSection() {
           Editar
         </Link>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {MY_POSITIONS.map((pos) => {
           const champs = favorites[pos].map((id) => byId.get(id)).filter((c): c is Champion => !!c);
           return (
@@ -158,7 +159,7 @@ async function FavoritesSection() {
               className="card group flex flex-col gap-3 p-3 transition-colors hover:border-gold/60 sm:p-4"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold">{POSITION_LABEL[pos]}</span>
+                <Lane lane={pos} size={18} className="text-sm font-semibold" />
                 <span className="text-xs text-muted group-hover:text-gold-strong">Matchup →</span>
               </div>
               {champs.length ? (
@@ -215,9 +216,6 @@ async function MatchesSection() {
           const champ = byId.get(p.champion_id);
           const accent = remake ? "border-l-muted" : win ? "border-l-win" : "border-l-loss";
           const rowClass = `card flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 p-3 sm:gap-x-4 ${accent}`;
-          const positionLabel = p.position
-            ? (POSITION_LABEL[p.position.toLowerCase() as keyof typeof POSITION_LABEL] ?? p.position)
-            : null;
           // Phone: 3 lines (summary · stats · items). sm and up: one line.
           const content = (
             <>
@@ -258,7 +256,7 @@ async function MatchesSection() {
                 </span>
                 <span>{int(p.stats.total_damage_dealt_to_champions)} dano</span>
                 <span>{duration(m.game_length_second)}</span>
-                {positionLabel && <span>{positionLabel}</span>}
+                {p.position && <Lane lane={p.position} size={14} />}
               </div>
               <div className="flex flex-1 items-center gap-1 sm:ml-auto sm:flex-none">
                 {p.items

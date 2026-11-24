@@ -207,6 +207,9 @@ export type TimelineDigest = {
     /** Participant ids (see `players`) of the killer and the assisters. */
     killerId: number | null;
     assisterIds: number[];
+    /** Map coordinates (0–~14900, origin at the blue base corner). */
+    x: number | null;
+    y: number | null;
     killer: string | null;
     killerPosition: string | null;
     assisters: string[];
@@ -326,6 +329,8 @@ export async function buildTimelineDigest(
             t,
             killerId: e.killerId && byId.has(e.killerId) ? e.killerId : null,
             assisterIds: (e.assistingParticipantIds ?? []).filter((id) => byId.has(id)),
+            x: e.position?.x ?? null,
+            y: e.position?.y ?? null,
             killer: label(e.killerId),
             killerPosition: e.killerId ? (POS_LABEL[byId.get(e.killerId)?.position ?? ""] ?? null) : null,
             assisters,

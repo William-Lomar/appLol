@@ -2,7 +2,8 @@ import { getDDragonVersion, getItems, itemIconUrl } from "@/lib/ddragon";
 import { int } from "@/lib/format";
 import type { StoredMatch } from "@/lib/matches";
 import { getChampions } from "@/lib/opgg/api";
-import type { DigestPlayer, TimelineDigest } from "@/lib/riot";
+import type { TimelineDigest } from "@/lib/riot";
+import { DeathList } from "./DeathList";
 import { getMatchTimeline } from "@/lib/timeline";
 
 function clock(s: number) {
@@ -19,51 +20,13 @@ function diffClass(n: number | null) {
   return n > 0 ? "text-win" : n < 0 ? "text-loss" : "text-fg";
 }
 
-const POS: Record<string, string> = { TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "ADC", UTILITY: "Suporte" };
-
-const LANE_ICON = (pos: string) =>
-  `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${pos.toLowerCase()}.png`;
-
-/** Champion icon with the player's lane in the corner. */
-function PlayerIcon({
-  player,
-  keyById,
-  version,
-  size,
-}: {
-  player: DigestPlayer | undefined;
-  keyById: Map<number, string>;
-  version: string;
-  size: number;
-}) {
-  if (!player) return null;
-  const key = keyById.get(player.championId) ?? player.champion;
-  const lane = POS[player.position];
-  const badge = Math.max(16, Math.round(size * 0.56));
-  return (
-    <span className="relative inline-block shrink-0" style={{ width: size, height: size }} title={lane ? `${player.champion} (${lane})` : player.champion}>
-      <img
-        src={`https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${key}.png`}
-        alt={player.champion}
-        width={size}
-        height={size}
-        loading="lazy"
-        className="rounded-md"
-      />
-      {lane && (
-        <img
-          src={LANE_ICON(player.position)}
-          alt={lane}
-          width={badge}
-          height={badge}
-          loading="lazy"
-          className="absolute -right-1.5 -bottom-1.5 rounded-full bg-bg p-[2px] ring-1 ring-border"
-          style={{ width: badge, height: badge }}
-        />
-      )}
-    </span>
-  );
-}
+const POS: Record<string, string> = {
+  TOP: "Top",
+  JUNGLE: "Jungle",
+  MIDDLE: "Mid",
+  BOTTOM: "ADC",
+  UTILITY: "Suporte",
+};
 
 export async function MatchTimeline({ match }: { match: StoredMatch }) {
   const result = await getMatchTimeline(match);
@@ -88,7 +51,6 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
   ]);
   const d = result.digest;
   const keyById = new Map(champions.map((c) => [c.id, c.key]));
-  const playerById = new Map(d.players.map((p) => [p.id, p]));
   const opp = d.laneOpponent;
 
   return (
@@ -106,57 +68,59 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
       <Snapshots d={d} />
       {opp && (
         <p className="-mt-4 text-xs text-muted">
-          CS e nível: você / {opp.champion}. Ouro: diferença para o {opp.champion} e do seu time para o inimigo.
+          CS e nível: você / {opp.champion}. Ouro: diferença para o{" "}
+          {opp.champion} e do seu time para o inimigo.
         </p>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-2 text-sm font-semibold">
-            Suas mortes <span className="font-normal text-muted">({d.myDeaths.length})</span>
+            Suas mortes{" "}
+            <span className="font-normal text-muted">
+              ({d.myDeaths.length})
+            </span>
           </h3>
           {d.myDeaths.length === 0 ? (
             <p className="text-sm text-muted">Nenhuma morte.</p>
           ) : (
-            <ol className="flex flex-col gap-1.5">
-              {d.myDeaths.map((x, i) => (
-                <li
-                  key={i}
-                  className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg bg-surface-2 px-3 py-2 text-sm"
-                >
-                  <span className="w-10 shrink-0 font-mono text-xs text-loss">{clock(x.t)}</span>
-                  {x.killerId ? (
-                    <PlayerIcon player={playerById.get(x.killerId)} keyById={keyById} version={version} size={38} />
-                  ) : (
-                    <span className="text-xs text-muted">Torre/tropa</span>
-                  )}
-                  {x.assisterIds.length > 0 && (
-                    <>
-                      <span aria-hidden className="text-muted">+</span>
-                      <span className="flex items-center gap-2">
-                        {x.assisterIds.map((id) => (
-                          <PlayerIcon key={id} player={playerById.get(id)} keyById={keyById} version={version} size={30} />
-                        ))}
-                      </span>
-                    </>
-                  )}
-                  <span className="ml-auto flex items-center gap-1.5 text-xs text-muted">
-                    {x.zone}
-                    {x.gank && (
-                      <span className="rounded bg-loss/15 px-1.5 text-[11px] font-medium text-loss">jungle</span>
-                    )}
-                    {!x.assisterIds.length && x.killerId && (
-                      <span className="rounded bg-warn/15 px-1.5 text-[11px] font-medium text-warn">solo</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <>
+              <DeathList
+                deaths={d.myDeaths.map(
+                  ({ t, killerId, assisterIds, x, y, zone, gank }) => ({
+                    t,
+                    killerId,
+                    assisterIds,
+                    x: x ?? null,
+                    y: y ?? null,
+                    zone,
+                    gank,
+                  }),
+                )}
+                players={d.players.map((p) => ({
+                  id: p.id,
+                  championKey: keyById.get(p.championId) ?? p.champion,
+                  championName: p.champion,
+                  position: p.position,
+                }))}
+                version={version}
+                mapUrl={`https://ddragon.leagueoflegends.com/cdn/${version}/img/map/map11.png`}
+              />
+              <p className="mt-1.5 text-xs text-muted">
+                Passe o mouse ou toque numa morte para ver o local no mapa.
+              </p>
+            </>
           )}
           {d.firstBlood && (
             <p className="mt-2 text-xs text-muted">
-              First Blood aos {clock(d.firstBlood.t)} para {d.firstBlood.team === "nós" ? "o seu time" : "o inimigo"}
-              {d.firstBlood.byMe ? " (seu)" : d.firstBlood.onMe ? " (em você)" : ""}.
+              First Blood aos {clock(d.firstBlood.t)} para{" "}
+              {d.firstBlood.team === "nós" ? "o seu time" : "o inimigo"}
+              {d.firstBlood.byMe
+                ? " (seu)"
+                : d.firstBlood.onMe
+                  ? " (em você)"
+                  : ""}
+              .
             </p>
           )}
         </div>
@@ -178,8 +142,12 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
                       className="rounded-md ring-1 ring-border"
                     />
                     <div className="leading-tight">
-                      <p className="text-xs">{items[it.itemId]?.name ?? it.itemId}</p>
-                      <p className="font-mono text-xs text-gold-strong">{clock(it.t)}</p>
+                      <p className="text-xs">
+                        {items[it.itemId]?.name ?? it.itemId}
+                      </p>
+                      <p className="font-mono text-xs text-gold-strong">
+                        {clock(it.t)}
+                      </p>
                     </div>
                   </li>
                 ))}
@@ -196,7 +164,9 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
                   <li
                     key={i}
                     className={`rounded-md px-2 py-1 text-xs ${
-                      o.team === "nós" ? "bg-win/15 text-win" : "bg-loss/15 text-loss"
+                      o.team === "nós"
+                        ? "bg-win/15 text-win"
+                        : "bg-loss/15 text-loss"
                     }`}
                     title={o.team === "nós" ? "Seu time" : "Inimigo"}
                   >
@@ -205,7 +175,10 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
                   </li>
                 ))}
             </ol>
-            <p className="mt-1.5 text-xs text-muted">Azul: seu time. Vermelho: inimigo. Torres depois dos 25 min omitidas.</p>
+            <p className="mt-1.5 text-xs text-muted">
+              Azul: seu time. Vermelho: inimigo. Torres depois dos 25 min
+              omitidas.
+            </p>
           </div>
         </div>
       </div>
@@ -214,7 +187,9 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
 }
 
 function Snapshots({ d }: { d: TimelineDigest }) {
-  const at = [10, 15, 20].map((m) => d.minutes.find((x) => x.minute === m)).filter((x) => !!x);
+  const at = [10, 15, 20]
+    .map((m) => d.minutes.find((x) => x.minute === m))
+    .filter((x) => !!x);
   if (!at.length) return null;
   const opp = d.laneOpponent;
   return (
@@ -223,8 +198,16 @@ function Snapshots({ d }: { d: TimelineDigest }) {
         <thead>
           <tr className="text-left text-xs text-muted">
             <th className="py-1.5 pr-3 font-normal">Minuto</th>
-            <th className="py-1.5 pr-3 font-normal" title={opp ? `Você / ${opp.champion}` : undefined}>CS</th>
-            <th className="py-1.5 pr-3 font-normal" title={`Seu ouro menos o do ${POS[d.me.position] ?? "adversário"} inimigo`}>
+            <th
+              className="py-1.5 pr-3 font-normal"
+              title={opp ? `Você / ${opp.champion}` : undefined}
+            >
+              CS
+            </th>
+            <th
+              className="py-1.5 pr-3 font-normal"
+              title={`Seu ouro menos o do ${POS[d.me.position] ?? "adversário"} inimigo`}
+            >
               Ouro rota
             </th>
             <th className="py-1.5 pr-3 font-normal">Nível</th>
@@ -237,16 +220,26 @@ function Snapshots({ d }: { d: TimelineDigest }) {
               <td className="py-2 pr-3 font-mono">{m.minute}:00</td>
               <td className="py-2 pr-3">
                 {m.myCs}
-                {m.oppCs != null && <span className="text-muted"> / {m.oppCs}</span>}
+                {m.oppCs != null && (
+                  <span className="text-muted"> / {m.oppCs}</span>
+                )}
               </td>
-              <td className={`py-2 pr-3 ${diffClass(m.oppGold == null ? null : m.myGold - m.oppGold)}`}>
-                {m.oppGold == null ? int(m.myGold) : signed(m.myGold - m.oppGold)}
+              <td
+                className={`py-2 pr-3 ${diffClass(m.oppGold == null ? null : m.myGold - m.oppGold)}`}
+              >
+                {m.oppGold == null
+                  ? int(m.myGold)
+                  : signed(m.myGold - m.oppGold)}
               </td>
               <td className="py-2 pr-3">
                 {m.myLevel}
-                {m.oppLevel != null && <span className="text-muted"> / {m.oppLevel}</span>}
+                {m.oppLevel != null && (
+                  <span className="text-muted"> / {m.oppLevel}</span>
+                )}
               </td>
-              <td className={`py-2 ${diffClass(m.teamGoldDiff)}`}>{signed(m.teamGoldDiff)}</td>
+              <td className={`py-2 ${diffClass(m.teamGoldDiff)}`}>
+                {signed(m.teamGoldDiff)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -262,17 +255,33 @@ function GoldChart({ d }: { d: TimelineDigest }) {
   const H = 170;
   const pad = { l: 38, r: 6, t: 8, b: 20 };
   const pts = d.minutes;
-  const lane = pts.map((m) => (m.oppGold == null ? null : m.myGold - m.oppGold));
-  const maxAbs = Math.max(1000, ...pts.map((m) => Math.abs(m.teamGoldDiff)), ...lane.map((v) => Math.abs(v ?? 0)));
+  const lane = pts.map((m) =>
+    m.oppGold == null ? null : m.myGold - m.oppGold,
+  );
+  const maxAbs = Math.max(
+    1000,
+    ...pts.map((m) => Math.abs(m.teamGoldDiff)),
+    ...lane.map((v) => Math.abs(v ?? 0)),
+  );
   const step = maxAbs > 8000 ? 5000 : maxAbs > 3000 ? 2000 : 1000;
   const lim = Math.ceil(maxAbs / step) * step;
   const lastMin = pts[pts.length - 1]?.minute || 1;
   const x = (min: number) => pad.l + (min / lastMin) * (W - pad.l - pad.r);
-  const y = (v: number) => pad.t + ((lim - v) / (2 * lim)) * (H - pad.t - pad.b);
-  const teamLine = pts.map((m, i) => `${i ? "L" : "M"}${x(m.minute).toFixed(1)},${y(m.teamGoldDiff).toFixed(1)}`).join(" ");
+  const y = (v: number) =>
+    pad.t + ((lim - v) / (2 * lim)) * (H - pad.t - pad.b);
+  const teamLine = pts
+    .map(
+      (m, i) =>
+        `${i ? "L" : "M"}${x(m.minute).toFixed(1)},${y(m.teamGoldDiff).toFixed(1)}`,
+    )
+    .join(" ");
   const area = `${teamLine} L${x(lastMin).toFixed(1)},${y(0)} L${x(0)},${y(0)} Z`;
   const laneLine = pts
-    .map((m, i) => (lane[i] == null ? "" : `${i ? "L" : "M"}${x(m.minute).toFixed(1)},${y(lane[i]!).toFixed(1)}`))
+    .map((m, i) =>
+      lane[i] == null
+        ? ""
+        : `${i ? "L" : "M"}${x(m.minute).toFixed(1)},${y(lane[i]!).toFixed(1)}`,
+    )
     .join(" ");
   const ticks = [];
   for (let v = -lim; v <= lim; v += step) ticks.push(v);
@@ -281,7 +290,12 @@ function GoldChart({ d }: { d: TimelineDigest }) {
 
   return (
     <figure className="flex flex-col gap-2">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto max-h-80 w-full" role="img" aria-label="Diferença de ouro por minuto">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="h-auto max-h-80 w-full"
+        role="img"
+        aria-label="Diferença de ouro por minuto"
+      >
         <defs>
           <clipPath id="above">
             <rect x="0" y="0" width={W} height={y(0)} />
@@ -292,25 +306,80 @@ function GoldChart({ d }: { d: TimelineDigest }) {
         </defs>
         {ticks.map((v) => (
           <g key={v}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeWidth={v === 0 ? 1.2 : 0.6} />
-            <text x={pad.l - 5} y={y(v) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">
+            <line
+              x1={pad.l}
+              x2={W - pad.r}
+              y1={y(v)}
+              y2={y(v)}
+              stroke="var(--border)"
+              strokeWidth={v === 0 ? 1.2 : 0.6}
+            />
+            <text
+              x={pad.l - 5}
+              y={y(v) + 4}
+              textAnchor="end"
+              fontSize="11"
+              fill="var(--muted)"
+            >
               {v === 0 ? "0" : `${v > 0 ? "+" : "−"}${Math.abs(v) / 1000}k`}
             </text>
           </g>
         ))}
         {minuteTicks.map((m) => (
-          <text key={m} x={x(m)} y={H - 5} textAnchor="middle" fontSize="11" fill="var(--muted)">
+          <text
+            key={m}
+            x={x(m)}
+            y={H - 5}
+            textAnchor="middle"
+            fontSize="11"
+            fill="var(--muted)"
+          >
             {m}m
           </text>
         ))}
-        <path d={area} fill="var(--win)" fillOpacity="0.18" clipPath="url(#above)" />
-        <path d={area} fill="var(--loss)" fillOpacity="0.18" clipPath="url(#below)" />
-        <path d={teamLine} fill="none" stroke="var(--fg)" strokeOpacity="0.55" strokeWidth="1.5" />
-        <path d={laneLine} fill="none" stroke="var(--hextech)" strokeWidth="2" />
+        <path
+          d={area}
+          fill="var(--win)"
+          fillOpacity="0.18"
+          clipPath="url(#above)"
+        />
+        <path
+          d={area}
+          fill="var(--loss)"
+          fillOpacity="0.18"
+          clipPath="url(#below)"
+        />
+        <path
+          d={teamLine}
+          fill="none"
+          stroke="var(--fg)"
+          strokeOpacity="0.55"
+          strokeWidth="1.5"
+        />
+        <path
+          d={laneLine}
+          fill="none"
+          stroke="var(--hextech)"
+          strokeWidth="2"
+        />
         {d.myDeaths.map((death, i) => (
           <g key={i}>
-            <line x1={x(death.t / 60)} x2={x(death.t / 60)} y1={pad.t} y2={H - pad.b} stroke="var(--loss)" strokeOpacity="0.35" strokeDasharray="3 3" />
-            <text x={x(death.t / 60)} y={H - pad.b - 3} textAnchor="middle" fontSize="11" fill="var(--loss)">
+            <line
+              x1={x(death.t / 60)}
+              x2={x(death.t / 60)}
+              y1={pad.t}
+              y2={H - pad.b}
+              stroke="var(--loss)"
+              strokeOpacity="0.35"
+              strokeDasharray="3 3"
+            />
+            <text
+              x={x(death.t / 60)}
+              y={H - pad.b - 3}
+              textAnchor="middle"
+              fontSize="11"
+              fill="var(--loss)"
+            >
               ✕
             </text>
           </g>

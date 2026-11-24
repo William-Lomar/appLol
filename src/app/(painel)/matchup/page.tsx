@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChampIcon } from "@/components/ChampIcon";
-import { POSITION_LABEL, isPosition } from "@/lib/config";
+import { Lane } from "@/components/Lane";
+import { isPosition } from "@/lib/config";
 import { getDDragonVersion, getRunes, itemIconUrl, type RuneInfo } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
 import { int, pct, wrClass } from "@/lib/format";
@@ -29,7 +30,7 @@ function param(v: string | string[] | undefined) {
 export default async function MatchupPage({ searchParams }: PageProps<"/matchup">) {
   const sp = await searchParams;
   const rotaParam = param(sp.rota);
-  const position: Position = isPosition(rotaParam) && rotaParam !== "jungle" ? rotaParam : "adc";
+  const position: Position = isPosition(rotaParam) ? rotaParam : "adc";
   const allyParam = param(sp.rotaAliado);
   const allyPosition: Position =
     isPosition(allyParam) && allyParam !== position ? allyParam : DEFAULT_ALLY_POSITION[position];
@@ -78,14 +79,16 @@ export default async function MatchupPage({ searchParams }: PageProps<"/matchup"
 
       {favChamps.length === 0 ? (
         <div className="card p-5 text-sm text-muted">
-          Você ainda não tem favoritos em {POSITION_LABEL[position]}.{" "}
+          Você ainda não tem favoritos em <Lane lane={position} className="text-fg" />.{" "}
           <Link href="/favoritos" className="text-gold-strong hover:underline">
             Adicionar favoritos
           </Link>
         </div>
       ) : !opponent && !ally ? (
         <div className="card flex flex-wrap items-center gap-3 p-5">
-          <p className="text-sm text-muted">Comparando seus {POSITION_LABEL[position]}:</p>
+          <p className="text-sm text-muted">
+            Comparando seus <Lane lane={position} className="text-fg" />:
+          </p>
           {favChamps.map((c) => (
             <ChampIcon key={c.id} version={version} championKey={c.key} name={c.name} size={36} />
           ))}
@@ -148,7 +151,9 @@ async function Results({
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="text-muted">Seus {POSITION_LABEL[position]}</span>
+        <span className="text-muted">
+          Seus <Lane lane={position} className="text-fg" />
+        </span>
         {opponent && (
           <span className="flex items-center gap-2">
             <span className="text-muted">vs</span>
@@ -161,7 +166,7 @@ async function Results({
             <span className="text-muted">com</span>
             <ChampIcon version={version} championKey={ally.key} name={ally.name} size={28} />
             <span className="font-medium">
-              {ally.name} <span className="text-muted">({POSITION_LABEL[allyPosition]})</span>
+              {ally.name} <Lane lane={allyPosition} size={14} className="font-normal text-muted" />
             </span>
           </span>
         )}
@@ -204,7 +209,7 @@ async function Results({
       {ally && allyTop.length > 0 && (
         <div className="card p-4">
           <h3 className="text-sm font-semibold">
-            Parceiros mais jogados com {ally.name} em {POSITION_LABEL[position]}
+            Parceiros mais jogados com {ally.name} em <Lane lane={position} />
           </h3>
           <p className="mb-3 text-xs text-muted">Top 10 do OP.GG. Seus favoritos aparecem em destaque.</p>
           <ul className="flex flex-wrap gap-2">

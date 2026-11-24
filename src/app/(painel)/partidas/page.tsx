@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { Lane } from "@/components/Lane";
 import { ChampIcon } from "@/components/ChampIcon";
 import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
-import { POSITION_LABEL, opggMatchUrl } from "@/lib/config";
+import { opggMatchUrl } from "@/lib/config";
 import { getDDragonVersion } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, opScore, opScoreClass, pct, wrClass } from "@/lib/format";
 import { listStoredMatches, syncMatches, type StoredMatch } from "@/lib/matches";
@@ -146,7 +147,12 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                     </p>
                     <p className="truncate text-xs text-muted">
                       {win ? "Vitória" : "Derrota"} · {QUEUE_LABEL[m.game_type] ?? m.game_type}
-                      {m.position && ` · ${POSITION_LABEL[m.position.toLowerCase() as keyof typeof POSITION_LABEL] ?? m.position}`}
+                      {m.position && (
+                        <>
+                          {" · "}
+                          <Lane lane={m.position} size={14} />
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="text-right text-sm sm:min-w-24 sm:text-left">

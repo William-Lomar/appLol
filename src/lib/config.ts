@@ -6,8 +6,8 @@ export const SUMMONER = {
   region: process.env.RIOT_REGION ?? "BR",
 };
 
-/** Positions the user plays (no jungle). */
-export const MY_POSITIONS: Position[] = ["top", "mid", "adc", "support"];
+/** Positions available for favorites and matchups (in map order). */
+export const MY_POSITIONS: Position[] = ["top", "jungle", "mid", "adc", "support"];
 export const ALL_POSITIONS: Position[] = ["top", "jungle", "mid", "adc", "support"];
 
 export const POSITION_LABEL: Record<Position, string> = {

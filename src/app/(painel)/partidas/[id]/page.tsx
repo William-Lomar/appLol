@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { Lane } from "@/components/Lane";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ChampIcon } from "@/components/ChampIcon";
 import { Markdown } from "@/components/Markdown";
 import { MatchBadge } from "@/components/MatchBadge";
 import { MatchTimeline } from "@/components/MatchTimeline";
-import { POSITION_LABEL, opggMatchUrl } from "@/lib/config";
+import { opggMatchUrl } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, int, opScore } from "@/lib/format";
 import { getStoredMatch } from "@/lib/matches";
@@ -48,8 +49,12 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
             <h1 className="text-2xl font-semibold">{match.champion_name}</h1>
             <p className="text-sm text-muted">
               {QUEUE_LABEL[match.game_type] ?? match.game_type}
-              {match.position &&
-                ` · ${POSITION_LABEL[match.position.toLowerCase() as keyof typeof POSITION_LABEL] ?? match.position}`}{" "}
+              {match.position && (
+                <>
+                  {" · "}
+                  <Lane lane={match.position} />
+                </>
+              )}{" "}
               · {dateTimeBR(match.played_at)} · {duration(match.duration_s)}
             </p>
           </div>
