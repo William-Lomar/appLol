@@ -35,6 +35,19 @@ export function AppToaster() {
     }
   }, [pathname]);
 
+  // Clicking anywhere on a toast closes it, not just the ✕. Sonner has no per-toast click
+  // handler, so one delegated listener presses that toast's own close button.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const el = target?.closest<HTMLElement>("[data-sonner-toast]");
+      if (!el || target?.closest("button, a")) return; // its buttons and links keep their own behavior
+      el.querySelector<HTMLButtonElement>("[data-close-button]")?.click();
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+
   return (
     <Toaster
       theme="dark"
@@ -43,7 +56,7 @@ export function AppToaster() {
       closeButton
       offset={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
       mobileOffset={{ top: "calc(env(safe-area-inset-top) + 8px)", left: 12, right: 12 }}
-      toastOptions={{ style: { fontFamily: "var(--font-geist-sans)" } }}
+      toastOptions={{ style: { fontFamily: "var(--font-geist-sans)", cursor: "pointer" } }}
     />
   );
 }
