@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", label: "Painel", icon: HomeIcon },
+  { href: "/ao-vivo", label: "Ao vivo", icon: LiveIcon },
   { href: "/matchup", label: "Matchup", icon: SwordsIcon },
   { href: "/partidas", label: "Partidas", icon: ListIcon },
   { href: "/favoritos", label: "Favoritos", icon: StarIcon },
@@ -43,7 +44,7 @@ export function BottomNav() {
       aria-label="Principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg sm:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {LINKS.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
@@ -115,6 +116,16 @@ function StarIcon({ active }: IconProps) {
   return (
     <svg {...svgProps(active)} fill={active ? "currentColor" : "none"}>
       <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z" />
+    </svg>
+  );
+}
+
+function LiveIcon({ active }: IconProps) {
+  return (
+    <svg {...svgProps(active)}>
+      <circle cx="12" cy="12" r="2" fill={active ? "currentColor" : "none"} />
+      <path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
     </svg>
   );
 }

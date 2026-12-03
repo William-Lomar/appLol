@@ -18,6 +18,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChampionPicker, TierBadge, iconUrl, type PickerData } from "@/components/ChampionPicker";
 import { LaneIcon } from "@/components/Lane";
@@ -194,6 +195,7 @@ function LaneColumn({
                     rank={idx + 1}
                     name={c.name}
                     icon={iconUrl(picker.version, c.key)}
+                    href={`/build/${c.key}?rota=${pos}`}
                     tier={tiers.get(id)}
                     onRemove={() => onRemove(id)}
                   />
@@ -223,6 +225,7 @@ function SortableChampion({
   rank,
   name,
   icon,
+  href,
   tier,
   onRemove,
 }: {
@@ -230,6 +233,7 @@ function SortableChampion({
   rank: number;
   name: string;
   icon: string;
+  href: string;
   tier: number | undefined;
   onRemove: () => void;
 }) {
@@ -261,8 +265,14 @@ function SortableChampion({
           <circle cx="10" cy="11" r="1.3" />
         </svg>
       </button>
-      <img src={icon} alt="" width={32} height={32} className="rounded-lg" />
-      <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+      <Link
+        href={href}
+        title={`Ver a build de ${name}`}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg hover:text-gold-strong sm:gap-1.5"
+      >
+        <img src={icon} alt="" width={32} height={32} className="rounded-lg" />
+        <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+      </Link>
       {tier != null ? (
         <TierBadge tier={tier} />
       ) : (

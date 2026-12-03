@@ -24,14 +24,31 @@ function keyTag() {
   return createHash("sha256").update(process.env.RIOT_KEY ?? "").digest("hex").slice(0, 10);
 }
 
+/** Platform-routed endpoints (spectator, league) live on the region's own host, e.g. br1. */
+const PLATFORM: Record<string, string> = {
+  BR: "br1", NA: "na1", EUW: "euw1", EUNE: "eun1", LAN: "la1", LAS: "la2", OCE: "oc1",
+  KR: "kr", JP: "jp1", TR: "tr1", RU: "ru", ME: "me1", SG: "sg2", TW: "tw2", VN: "vn2",
+};
+
+export function riotPlatform<T>(path: string): Promise<T> {
+  const platform = PLATFORM[SUMMONER.region.toUpperCase()] ?? "br1";
+  return riot<T>(path, 0, `https://${platform}.api.riotgames.com`);
+}
+
+export function riotRegional<T>(path: string): Promise<T> {
+  return riot<T>(path);
+}
+
+export { keyTag as riotKeyTag };
+
 export function hasRiotKey() {
   return !!process.env.RIOT_KEY;
 }
 
-async function riot<T>(path: string, attempt = 0): Promise<T> {
+async function riot<T>(path: string, attempt = 0, host = HOST): Promise<T> {
   const key = process.env.RIOT_KEY;
   if (!key) throw new RiotError("RIOT_KEY não está configurada.", 0);
-  const res = await fetch(`${HOST}${path}`, {
+  const res = await fetch(`${host}${path}`, {
     headers: { "X-Riot-Token": key },
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
@@ -39,7 +56,7 @@ async function riot<T>(path: string, attempt = 0): Promise<T> {
   if (res.status === 429 && attempt < 2) {
     const wait = Number(res.headers.get("retry-after") ?? "2");
     await new Promise((r) => setTimeout(r, Math.min(wait, 10) * 1000));
-    return riot<T>(path, attempt + 1);
+    return riot<T>(path, attempt + 1, host);
   }
   if (!res.ok) {
     const hint =

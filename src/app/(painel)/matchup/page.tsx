@@ -4,13 +4,14 @@ import { ChampIcon } from "@/components/ChampIcon";
 import { Lane } from "@/components/Lane";
 import { ServerToast } from "@/components/Toasts";
 import { isPosition } from "@/lib/config";
-import { getDDragonVersion, getRunes, itemIconUrl, type RuneInfo } from "@/lib/ddragon";
+import { BuildGroup, RunesGroup, SpellsGroup } from "@/components/Build";
+import { getDDragonVersion, getRunes, getSpells, type RuneInfo, type SpellInfo } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
 import { int, pct, wrClass } from "@/lib/format";
 import { DEFAULT_ALLY_POSITION, MIN_SAMPLE, rankFavorites, type FavoriteResult } from "@/lib/matchup";
 import { getPickerData } from "@/lib/picker";
 import { MatchupForm } from "./MatchupForm";
-import { findChampion, getChampions, type BuildSet, type Champion, type Position, type RunePage } from "@/lib/opgg/api";
+import { findChampion, getChampions, type Champion, type Position } from "@/lib/opgg/api";
 
 export const metadata = { title: "Matchup · LoL Painel" };
 
@@ -139,9 +140,10 @@ async function Results({
   allyPosition: Position;
   version: string;
 }) {
-  const [{ results, allyTop }, runes] = await Promise.all([
+  const [{ results, allyTop }, runes, spells] = await Promise.all([
     rankFavorites({ position, favorites, opponent, ally, allyPosition }),
     getRunes().catch(() => ({}) as Record<number, RuneInfo>),
+    getSpells().catch(() => ({}) as Record<number, SpellInfo>),
   ]);
   const champs = await getChampions();
   const champById = new Map(champs.map((c) => [c.id, c]));
@@ -224,6 +226,8 @@ async function Results({
             opponent={opponent}
             ally={ally}
             runes={runes}
+            spells={spells}
+            position={position}
           />
         ))}
       </ol>
@@ -277,13 +281,17 @@ function ResultRow({
   opponent,
   ally,
   runes,
+  spells,
+  position,
 }: {
+  position: Position;
   r: FavoriteResult;
   rank: number;
   version: string;
   opponent: Champion | null;
   ally: Champion | null;
   runes: Record<number, RuneInfo>;
+  spells: Record<number, SpellInfo>;
 }) {
   const vsLow = r.vs && r.vs.play < MIN_SAMPLE;
   const synLow = r.synergy && r.synergy.play < MIN_SAMPLE;
@@ -358,113 +366,22 @@ function ResultRow({
         <p className={`text-2xl font-semibold ${wrClass(r.score)}`}>{pct(r.score)}</p>
       </div>
 
-      {r.vs && (r.vs.runes || r.vs.build.starter || r.vs.build.core || r.vs.build.boots) ? (
+      {r.vs && (r.vs.runes || r.vs.spells || r.vs.build.starter || r.vs.build.core || r.vs.build.boots) ? (
         <div className="flex w-full flex-wrap items-end gap-x-6 gap-y-3 border-t border-border pt-3">
           {r.vs.runes && <RunesGroup page={r.vs.runes} runes={runes} />}
+          <SpellsGroup set={r.vs.spells} spells={spells} />
           <BuildGroup label="Iniciais" set={r.vs.build.starter} version={version} />
           <BuildGroup label="Build principal" set={r.vs.build.core} version={version} arrows />
           <BuildGroup label="Botas" set={r.vs.build.boots} version={version} />
+          <Link
+            href={`/build/${r.champion.key}?rota=${position}`}
+            className="ml-auto self-center text-xs text-gold-strong hover:underline"
+          >
+            Build completa ›
+          </Link>
         </div>
       ) : null}
     </li>
-  );
-}
-
-function RuneIcon({ id, runes, size, className = "" }: { id: number; runes: Record<number, RuneInfo>; size: number; className?: string }) {
-  const info = runes[id];
-  if (!info) return null;
-  return (
-    <img
-      src={info.icon}
-      alt={info.name}
-      title={info.name}
-      width={size}
-      height={size}
-      loading="lazy"
-      className={`rounded-full ${className}`}
-    />
-  );
-}
-
-function RunesGroup({ page, runes }: { page: RunePage; runes: Record<number, RuneInfo> }) {
-  const wr = page.play ? page.win / page.play : null;
-  const [keystone, ...primary] = page.primaryRuneIds;
-  return (
-    <div>
-      <p className="mb-1.5 text-xs text-muted">
-        Runas{" "}
-        <span className={wrClass(wr)} title={`${int(page.play)} partidas no confronto`}>
-          {pct(wr, 0)}
-        </span>
-      </p>
-      <div className="flex items-center gap-2">
-        <RuneIcon id={keystone} runes={runes} size={36} className="bg-black/40 ring-1 ring-gold/50" />
-        <div className="flex items-center gap-1">
-          <RuneIcon id={page.primaryPageId} runes={runes} size={18} className="opacity-80" />
-          {primary.map((id) => (
-            <RuneIcon key={id} id={id} runes={runes} size={26} className="bg-black/30" />
-          ))}
-        </div>
-        <span aria-hidden className="h-6 w-px bg-border" />
-        <div className="flex items-center gap-1">
-          <RuneIcon id={page.secondaryPageId} runes={runes} size={18} className="opacity-80" />
-          {page.secondaryRuneIds.map((id) => (
-            <RuneIcon key={id} id={id} runes={runes} size={26} className="bg-black/30" />
-          ))}
-        </div>
-        <span aria-hidden className="h-6 w-px bg-border" />
-        <div className="flex items-center gap-0.5">
-          {page.statModIds.map((id, i) => (
-            <RuneIcon key={`${id}-${i}`} id={id} runes={runes} size={18} className="bg-black/40 p-0.5" />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function BuildGroup({
-  label,
-  set,
-  version,
-  arrows = false,
-}: {
-  label: string;
-  set: BuildSet | null;
-  version: string;
-  arrows?: boolean;
-}) {
-  if (!set) return null;
-  const wr = set.play ? set.win / set.play : null;
-  return (
-    <div>
-      <p className="mb-1.5 text-xs text-muted">
-        {label}{" "}
-        <span className={wrClass(wr)} title={`${int(set.play)} partidas no confronto`}>
-          {pct(wr, 0)}
-        </span>
-      </p>
-      <div className="flex items-center gap-1">
-        {set.items.map((item, i) => (
-          <span key={`${item.id}-${i}`} className="flex items-center gap-1">
-            {arrows && i > 0 && (
-              <span aria-hidden className="text-xs text-muted">
-                ›
-              </span>
-            )}
-            <img
-              src={itemIconUrl(version, item.id)}
-              alt={item.name}
-              title={item.name}
-              width={32}
-              height={32}
-              loading="lazy"
-              className="rounded-md ring-1 ring-border"
-            />
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }
 

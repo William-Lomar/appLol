@@ -162,7 +162,10 @@ export type LaneMatchup = {
   tip: string | null;
   build: MatchupBuild;
   runes: RunePage | null;
+  spells: SpellSet | null;
 };
+
+export type SpellSet = { ids: number[]; play: number; win: number };
 
 export type RunePage = {
   primaryPageId: number;
@@ -207,6 +210,7 @@ type GuideJson = {
       play: number;
       win: number;
     }[];
+    summoner_spells?: { ids: number[]; play: number; win: number }[];
     opponent_champion_tip?: string;
     lane_advantage_champion?: string;
     lane_solo_kill_advantage_champion?: string;
@@ -256,9 +260,12 @@ export const getLaneMatchup = unstable_cache(
             win: d.runes[0].win,
           }
         : null,
+      spells: d.summoner_spells?.[0]?.ids?.length
+        ? { ids: d.summoner_spells[0].ids, play: d.summoner_spells[0].play, win: d.summoner_spells[0].win }
+        : null,
     };
   },
-  ["opgg-lane-matchup-v3"],
+  ["opgg-lane-matchup-v4"],
   { revalidate: 60 * 60 * 6 },
 );
 
@@ -374,4 +381,159 @@ export const getGameDetailScores = unstable_cache(
   },
   ["opgg-game-detail-scores-v2"],
   { revalidate: 60 * 60 * 24 * 30 },
+);
+
+// ---------- Champion build (general, not tied to an opponent) ----------
+
+export type CounterEntry = { championId: number; play: number; winRate: number };
+
+export type ChampionBuild = {
+  position: Position;
+  play: number | null;
+  winRate: number | null;
+  pickRate: number | null;
+  banRate: number | null;
+  tier: number | null;
+  rank: number | null;
+  spells: SpellSet | null;
+  runes: RunePage | null;
+  skillPriority: string[];
+  skillOrder: string[];
+  skillPlay: number;
+  skillWin: number;
+  starter: BuildSet | null;
+  boots: BuildSet | null;
+  core: BuildSet | null;
+  fourth: BuildSet[];
+  fifth: BuildSet[];
+  sixth: BuildSet[];
+  /** Champions this one beats / loses to most often in the lane. */
+  strongAgainst: CounterEntry[];
+  weakAgainst: CounterEntry[];
+};
+
+type RawCounter = { champion_id: number; play: number; my_win_rate: number };
+type RawSkills = { order?: string[]; ids?: string[]; play: number; win: number };
+type RawRunes = {
+  primary_page_id: number;
+  primary_rune_ids: number[];
+  secondary_page_id: number;
+  secondary_rune_ids: number[];
+  stat_mod_ids: number[];
+  play: number;
+  win: number;
+};
+type AnalysisJson = {
+  data?: {
+    summary?: {
+      positions?: {
+        name: string;
+        stats: {
+          play: number;
+          win_rate: number;
+          pick_rate: number;
+          ban_rate: number;
+          tier_data?: { tier: number; rank: number };
+        };
+      }[];
+    };
+    strong_counters?: RawCounter[];
+    weak_counters?: RawCounter[];
+    core_items?: RawBuildSet | RawBuildSet[];
+    boots?: RawBuildSet | RawBuildSet[];
+    starter_items?: RawBuildSet | RawBuildSet[];
+    fourth_items?: RawBuildSet[];
+    fifth_items?: RawBuildSet[];
+    sixth_items?: RawBuildSet[];
+    summoner_spells?: RawBuildSet | RawBuildSet[];
+    runes?: RawRunes | RawRunes[];
+    skills?: RawSkills | RawSkills[];
+    skill_masteries?: RawSkills | RawSkills[];
+  };
+};
+
+/** OP.GG sends some of these as a single object and others as a list; take the top entry either way. */
+function first<T>(v: T | T[] | undefined): T | undefined {
+  return Array.isArray(v) ? v[0] : v;
+}
+
+function list<T>(v: T | T[] | undefined): T[] {
+  return Array.isArray(v) ? v : v ? [v] : [];
+}
+
+export const getChampionBuild = unstable_cache(
+  async (championArg: string, position: Position): Promise<ChampionBuild> => {
+    const r = await callOpgg<AnalysisJson>("lol_get_champion_analysis", {
+      champion: championArg,
+      position,
+      game_mode: "ranked",
+      lang: "pt_BR",
+      desired_output_fields: [
+        "data.summary.positions[].{name}",
+        "data.summary.positions[].stats.{play,win_rate,pick_rate,ban_rate}",
+        "data.summary.positions[].stats.tier_data.{tier,rank}",
+        "data.strong_counters[].{champion_id,play,my_win_rate}",
+        "data.weak_counters[].{champion_id,play,my_win_rate}",
+        "data.core_items[].{ids,ids_names,play,win}",
+        "data.boots[].{ids,ids_names,play,win}",
+        "data.starter_items[].{ids,ids_names,play,win}",
+        "data.fourth_items[].{ids,ids_names,play,win}",
+        "data.fifth_items[].{ids,ids_names,play,win}",
+        "data.sixth_items[].{ids,ids_names,play,win}",
+        "data.summoner_spells[].{ids,play,win}",
+        "data.runes[].{primary_page_id,primary_rune_ids,secondary_page_id,secondary_rune_ids,stat_mod_ids,play,win}",
+        "data.skills[].{order,play,win}",
+        "data.skill_masteries[].{ids,play,win}",
+      ],
+    });
+    const d = r.data ?? {};
+    const pos = d.summary?.positions?.[0]?.stats;
+    const rune = first(d.runes);
+    const spells = first(d.summoner_spells);
+    const skills = first(d.skills);
+    const mastery = first(d.skill_masteries);
+    const one = (v: RawBuildSet | RawBuildSet[] | undefined) => toBuildSet(list(v));
+    const options = (v: RawBuildSet[] | undefined) =>
+      list(v)
+        .map((x) => toBuildSet([x]))
+        .filter((x): x is BuildSet => !!x)
+        .slice(0, 3);
+    const counters = (v: RawCounter[] | undefined) =>
+      list(v).map((c) => ({ championId: c.champion_id, play: c.play, winRate: c.my_win_rate }));
+    return {
+      position,
+      play: pos?.play ?? null,
+      winRate: pos?.win_rate ?? null,
+      pickRate: pos?.pick_rate ?? null,
+      banRate: pos?.ban_rate ?? null,
+      tier: pos?.tier_data?.tier ?? null,
+      rank: pos?.tier_data?.rank ?? null,
+      spells: spells?.ids?.length ? { ids: spells.ids, play: spells.play, win: spells.win } : null,
+      runes: rune
+        ? {
+            primaryPageId: rune.primary_page_id,
+            primaryRuneIds: rune.primary_rune_ids ?? [],
+            secondaryPageId: rune.secondary_page_id,
+            secondaryRuneIds: rune.secondary_rune_ids ?? [],
+            statModIds: rune.stat_mod_ids ?? [],
+            play: rune.play,
+            win: rune.win,
+          }
+        : null,
+      skillPriority: mastery?.ids ?? [],
+      skillOrder: skills?.order ?? [],
+      skillPlay: skills?.play ?? 0,
+      skillWin: skills?.win ?? 0,
+      starter: one(d.starter_items),
+      boots: one(d.boots),
+      core: one(d.core_items),
+      fourth: options(d.fourth_items),
+      fifth: options(d.fifth_items),
+      sixth: options(d.sixth_items),
+      strongAgainst: counters(d.strong_counters),
+      weakAgainst: counters(d.weak_counters),
+    };
+  },
+  ["opgg-champion-build-v1"],
+  { revalidate: 60 * 60 * 6 },
 );

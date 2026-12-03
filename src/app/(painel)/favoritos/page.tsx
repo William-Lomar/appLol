@@ -11,7 +11,7 @@ export default async function FavoritesPage() {
       <div>
         <h1 className="text-2xl font-semibold">Favoritos</h1>
         <p className="mt-1 text-sm text-muted">
-          Os campeões de cada rota que entram na comparação da tela de Matchup. Arraste pela alça (⋮⋮) para reordenar; tudo é salvo automaticamente.
+          Os campeões de cada rota que entram na comparação da tela de Matchup. Toque em um campeão para ver a build completa. Arraste pela alça (⋮⋮) para reordenar; tudo é salvo automaticamente.
         </p>
         <p className="mt-2 text-xs text-muted">
           O selo é o tier do campeão naquela rota no meta atual do OP.GG: OP › S › A › B › C. “–” quer dizer que ele

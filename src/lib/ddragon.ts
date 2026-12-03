@@ -102,3 +102,27 @@ export function isFinishedItem(items: Record<number, ItemInfo>, id: number) {
   if (it.boots) return it.total >= 900;
   return !it.upgradable && it.total >= 2000;
 }
+
+export type SpellInfo = { name: string; icon: string };
+
+/** Summoner spells by numeric id (4 = Flash), with pt_BR names and icon URLs. */
+export const getSpells = unstable_cache(
+  async (): Promise<Record<number, SpellInfo>> => {
+    const version = await getDDragonVersion();
+    const res = await fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/pt_BR/summoner.json`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = (await res.json()) as { data: Record<string, { key: string; name: string; image: { full: string } }> };
+    const out: Record<number, SpellInfo> = {};
+    for (const s of Object.values(data.data)) {
+      out[Number(s.key)] = {
+        name: s.name,
+        icon: `https://ddragon.leagueoflegends.com/cdn/${version}/img/spell/${s.image.full}`,
+      };
+    }
+    return out;
+  },
+  ["ddragon-spells-v1"],
+  { revalidate: 60 * 60 * 12 },
+);
