@@ -24,7 +24,7 @@ import {
 } from "@/lib/format";
 import { getBadges, syncMatches, type Badge } from "@/lib/matches";
 import { RankChip } from "@/components/RankText";
-import { averageRank, rankLabel } from "@/lib/rank";
+import { averageRank } from "@/lib/rank";
 import { getChampions, getProfile, type Champion } from "@/lib/opgg/api";
 
 export const metadata = { title: "Painel · LoL Painel" };
@@ -212,9 +212,9 @@ async function MatchesSection() {
   return (
     <section>
       <SyncToasts {...syncInfo} />
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Últimas partidas</h2>
-        <span className="text-right text-sm text-muted">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 className="text-lg font-semibold whitespace-nowrap">Últimas partidas</h2>
+        <span className="text-sm text-muted">
           {wins}V {real.length - wins}D nas últimas {real.length}
           {avg && (
             <>
@@ -240,7 +240,7 @@ async function MatchesSection() {
           const content = (
             <>
               <ChampIcon version={version} championKey={champ?.key} name={p.champion_name} size={44} />
-              <div className="min-w-0 flex-1 sm:min-w-24 sm:flex-none">
+              <div className="min-w-0 flex-1 sm:w-32 sm:flex-none">
                 <p
                   className={`flex items-center gap-1.5 text-sm font-semibold ${remake ? "text-muted" : win ? "text-win" : "text-loss"}`}
                 >
@@ -249,20 +249,19 @@ async function MatchesSection() {
                 </p>
                 <p className="truncate text-xs text-muted" title={dateTimeBR(m.created_at)}>
                   {QUEUE_LABEL[m.game_type] ?? m.game_type} · {timeAgo(m.created_at)}
-                  {m.average_tier_info?.tier && (
-                    <span title="Elo médio dos 10 jogadores"> · {rankLabel(m.average_tier_info.tier, m.average_tier_info.division)}</span>
-                  )}
                 </p>
               </div>
-              <div className="text-right sm:min-w-24 sm:text-left">
+              <div className="text-right sm:w-24 sm:text-left">
                 <p className="text-sm font-semibold whitespace-nowrap">
                   {p.stats.kill} / <span className="text-loss">{p.stats.death}</span> / {p.stats.assist}
                 </p>
                 <p className="text-xs text-muted">{kda.toFixed(2).replace(".", ",")} KDA</p>
               </div>
-              {!remake && (
+              {remake ? (
+                <span aria-hidden className="hidden sm:block sm:w-16" />
+              ) : (
                 <div
-                  className="min-w-12 text-right sm:min-w-16 sm:text-center"
+                  className="min-w-12 text-right sm:w-16 sm:text-center"
                   title="Nota e posição do OP Score entre os 10 jogadores"
                 >
                   <p className={`text-sm font-semibold ${opScoreClass(p.stats.op_score)}`}>
@@ -273,15 +272,23 @@ async function MatchesSection() {
                   </p>
                 </div>
               )}
-              <div className="flex basis-full flex-wrap gap-x-3 text-xs text-muted sm:grid sm:basis-auto sm:grid-flow-col sm:grid-rows-2 sm:gap-x-4">
+              <div className="flex basis-full flex-wrap items-center gap-x-3 text-xs text-muted sm:grid sm:flex-1 sm:basis-auto sm:grid-flow-col sm:grid-cols-[8.5rem_4.5rem_auto] sm:grid-rows-2 sm:gap-x-4">
                 <span>
                   {cs} CS ({csMin.toFixed(1).replace(".", ",")}/min)
                 </span>
                 <span>{int(p.stats.total_damage_dealt_to_champions)} dano</span>
                 <span>{duration(m.game_length_second)}</span>
-                {p.position && <Lane lane={p.position} size={14} />}
+                {p.position ? <Lane lane={p.position} size={14} /> : <span />}
+                {m.average_tier_info?.tier && (
+                  <span className="sm:row-span-2" title="Elo médio dos 10 jogadores (OP.GG)">
+                    <span className="hidden sm:block">Elo médio</span>
+                    <RankChip tier={m.average_tier_info.tier} division={m.average_tier_info.division} className="text-fg" />
+                  </span>
+                )}
               </div>
-              <div className="flex flex-1 items-center gap-1 sm:ml-auto sm:flex-none">
+              {/* sm and up: items and the OP.GG button on a second line, under the name. */}
+              <span aria-hidden className="hidden basis-full sm:block" />
+              <div className="flex flex-1 items-center gap-1 sm:pl-[60px]">
                 {p.items
                   .map((id, i) => ({ id, name: p.items_names[i] ?? "" }))
                   .filter((x) => x.id > 0)

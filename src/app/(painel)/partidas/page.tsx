@@ -198,7 +198,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                   }`}
                 >
                   <ChampIcon version={version} championKey={byId.get(m.champion_id)?.key} name={m.champion_name} size={44} />
-                  <div className="min-w-0 flex-1 sm:min-w-28 sm:flex-none">
+                  <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
                     <p className={`flex items-center gap-1.5 text-sm font-semibold ${win ? "text-win" : "text-loss"}`}>
                       <span className="truncate">{m.champion_name}</span>
                       <MatchBadge badge={m.badge} />
@@ -213,13 +213,13 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                       )}
                     </p>
                   </div>
-                  <div className="text-right text-sm sm:min-w-24 sm:text-left">
+                  <div className="text-right text-sm sm:w-24 sm:text-left">
                     <p className="font-semibold whitespace-nowrap">
                       {m.kills} / <span className="text-loss">{m.deaths}</span> / {m.assists}
                     </p>
                     <p className="text-xs text-muted">{kda.toFixed(2).replace(".", ",")} KDA</p>
                   </div>
-                  <div className="min-w-12 text-right sm:min-w-16 sm:text-center" title="Nota e posição do OP Score entre os 10 jogadores">
+                  <div className="min-w-12 text-right sm:w-16 sm:text-center" title="Nota e posição do OP Score entre os 10 jogadores">
                     <p className={`text-sm font-semibold ${opScoreClass(m.op_score)}`}>{opScore(m.op_score)}</p>
                     <p className="text-xs whitespace-nowrap text-muted">
                       {m.op_score_rank ? `${m.op_score_rank}º de 10` : "OP Score"}
@@ -227,7 +227,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                   </div>
                   {/* Phone: start line 2 (date, analysis badge, OP.GG). */}
                   <span aria-hidden className="-my-1 basis-full sm:hidden" />
-                  <div className="flex flex-1 flex-wrap gap-x-3 text-xs text-muted sm:block sm:flex-none">
+                  <div className="flex flex-1 flex-wrap gap-x-3 text-xs text-muted sm:block sm:w-28 sm:flex-none">
                     <p>{dateTimeBR(m.played_at)}</p>
                     <p>{duration(m.duration_s)}</p>
                     {m.avg_tier && (
