@@ -109,6 +109,8 @@ export type Match = {
   created_at: string;
   game_type: string;
   game_length_second: number;
+  /** Average rank of the 10 players, as OP.GG computes it. */
+  average_tier_info?: { tier: string | null; division: number | null } | null;
   participants: {
     champion_id: number;
     champion_name: string;
@@ -141,13 +143,14 @@ export const getMatches = unstable_cache(
       lang: "pt_BR",
       desired_output_fields: [
         "data.game_history[].{id,created_at,game_type,game_length_second}",
+        "data.game_history[].average_tier_info.{tier,division}",
         "data.game_history[].participants[].{champion_id,champion_name,position,items[],items_names[]}",
         "data.game_history[].participants[].stats.{kill,death,assist,result,minion_kill,neutral_minion_kill,total_damage_dealt_to_champions,op_score,op_score_rank,gold_earned,ward_place}",
       ],
     });
     return r.data.game_history ?? [];
   },
-  ["opgg-matches-v3"],
+  ["opgg-matches-v4"],
   { revalidate: 60 * 5, tags: [OPGG_MATCHES_TAG] },
 );
 

@@ -3,11 +3,12 @@ import { Suspense } from "react";
 import { BuildGroup, RuneIcon, RunesGroup, SpellIcon, SpellsGroup } from "@/components/Build";
 import { ChampIcon } from "@/components/ChampIcon";
 import { Lane, LaneIcon } from "@/components/Lane";
+import { RankText } from "@/components/RankText";
 import { ServerToast } from "@/components/Toasts";
 import { SUMMONER } from "@/lib/config";
 import { getDDragonVersion, getRunes, getSpells, type RuneInfo, type SpellInfo } from "@/lib/ddragon";
 import { int, pct, wrClass } from "@/lib/format";
-import { QUEUE_NAME, getLiveGame, type LivePlayer, type RankInfo } from "@/lib/live";
+import { QUEUE_NAME, getLiveGame, type LivePlayer } from "@/lib/live";
 import { MIN_SAMPLE } from "@/lib/matchup";
 import { getChampions, getLaneMatchup, type Champion, type Position } from "@/lib/opgg/api";
 import { LiveTimer, PlayerSearch, RefreshButton } from "./LiveControls";
@@ -269,44 +270,6 @@ async function LaneAdvice({
   );
 }
 
-const TIER_PT: Record<string, string> = {
-  IRON: "Ferro",
-  BRONZE: "Bronze",
-  SILVER: "Prata",
-  GOLD: "Ouro",
-  PLATINUM: "Platina",
-  EMERALD: "Esmeralda",
-  DIAMOND: "Diamante",
-  MASTER: "Mestre",
-  GRANDMASTER: "Grão-Mestre",
-  CHALLENGER: "Desafiante",
-};
-const APEX = new Set(["MASTER", "GRANDMASTER", "CHALLENGER"]);
-
-function rankEmblemUrl(tier: string) {
-  return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${tier.toLowerCase()}.png`;
-}
-
-function RankText({ rank }: { rank: RankInfo | null }) {
-  if (!rank) return <span className="text-xs text-muted">Sem elo</span>;
-  const games = rank.wins + rank.losses;
-  const wr = games ? rank.wins / games : null;
-  return (
-    <span className="flex items-center gap-1.5 text-xs">
-      <img src={rankEmblemUrl(rank.tier)} alt="" width={18} height={18} className="shrink-0" loading="lazy" />
-      <span className="leading-tight">
-        <span className="font-medium">
-          {TIER_PT[rank.tier] ?? rank.tier}
-          {!APEX.has(rank.tier) && ` ${rank.division}`}
-        </span>
-        <span className="text-muted"> · {rank.lp} PDL</span>
-        <span className="block text-muted">
-          {rank.wins}V {rank.losses}D <span className={wrClass(wr)}>{pct(wr, 0)}</span>
-        </span>
-      </span>
-    </span>
-  );
-}
 
 function TeamCard({
   teamId,

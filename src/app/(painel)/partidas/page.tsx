@@ -10,6 +10,8 @@ import { getDDragonVersion } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, opScore, opScoreClass, pct, wrClass } from "@/lib/format";
 import { listStoredMatches, syncMatches, type StoredMatch } from "@/lib/matches";
 import { getChampions } from "@/lib/opgg/api";
+import { RankChip } from "@/components/RankText";
+import { averageRank } from "@/lib/rank";
 
 export const metadata = { title: "Partidas · LoL Painel" };
 
@@ -63,6 +65,24 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
   const byId = new Map(champions.map((c) => [c.id, c]));
 
   const analysed = all.filter((m) => m.analise?.trim()).length;
+  const avg = averageRank(all.map((m) => ({ tier: m.avg_tier, division: m.avg_division })));
+  // With every queue mixed, a higher win rate can just mean easier lobbies: split it per queue.
+  const byQueue =
+    queue.value === "todas"
+      ? QUEUES.filter((q) => q.types)
+          .map((q) => {
+            const types: readonly string[] = q.types!;
+            const ms = all.filter((m) => types.includes(m.game_type));
+            const w = ms.filter((m) => m.result === "WIN").length;
+            return {
+              ...q,
+              games: ms.length,
+              wr: ms.length ? w / ms.length : null,
+              avg: averageRank(ms.map((m) => ({ tier: m.avg_tier, division: m.avg_division }))),
+            };
+          })
+          .filter((q) => q.games > 0)
+      : [];
   const wins = all.filter((m) => m.result === "WIN").length;
   const list =
     filter === "com"
@@ -80,16 +100,49 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
             Histórico salvo no banco, com as análises para revisar depois.
           </p>
         </div>
-        <div className="grid w-full grid-cols-3 gap-2 text-sm sm:flex sm:w-auto sm:gap-4">
+        <div className="grid w-full grid-cols-2 gap-2 text-sm sm:flex sm:w-auto sm:gap-4">
           <Summary label={queue.value === "todas" ? "Salvas" : queue.label} value={String(all.length)} />
           <Summary
             label="Vitórias"
             value={pct(all.length ? wins / all.length : null, 0)}
             valueClass={wrClass(all.length ? wins / all.length : null)}
           />
+          <Summary
+            label="Elo médio das partidas"
+            value={avg ? <RankChip tier={avg.tier} division={avg.division} /> : "—"}
+          />
           <Summary label="Analisadas" value={`${analysed}/${all.length}`} />
         </div>
       </div>
+
+      {byQueue.length > 1 && (
+        <div className="grid gap-2 text-sm sm:grid-cols-3">
+          {byQueue.map((q) => (
+            <Link
+              key={q.value}
+              href={hrefFor({ fila: q.value, filtro: filter })}
+              className="card flex items-center justify-between gap-3 px-3 py-2 transition-colors hover:border-gold/60"
+            >
+              <span>
+                <span className="block font-semibold">{q.label}</span>
+                <span className="text-xs text-muted">{q.games} jogos</span>
+              </span>
+              <span className="text-right">
+                <span className={`block font-semibold ${wrClass(q.wr)}`}>{pct(q.wr, 0)} vitórias</span>
+                <span className="text-xs text-muted">
+                  {q.avg ? (
+                    <>
+                      elo médio <RankChip tier={q.avg.tier} division={q.avg.division} className="text-fg" />
+                    </>
+                  ) : (
+                    "elo médio —"
+                  )}
+                </span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       <SyncToasts stored={sync.stored} error={sync.error} />
       {sync.error && (
@@ -174,9 +227,14 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
                   </div>
                   {/* Phone: start line 2 (date, analysis badge, OP.GG). */}
                   <span aria-hidden className="-my-1 basis-full sm:hidden" />
-                  <div className="flex flex-1 gap-x-3 text-xs text-muted sm:block sm:flex-none">
+                  <div className="flex flex-1 flex-wrap gap-x-3 text-xs text-muted sm:block sm:flex-none">
                     <p>{dateTimeBR(m.played_at)}</p>
                     <p>{duration(m.duration_s)}</p>
+                    {m.avg_tier && (
+                      <p title="Elo médio dos 10 jogadores (OP.GG)">
+                        <RankChip tier={m.avg_tier} division={m.avg_division} className="text-fg" />
+                      </p>
+                    )}
                   </div>
                   <span
                     className={`rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap sm:ml-auto ${
@@ -195,7 +253,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
   );
 }
 
-function Summary({ label, value, valueClass = "" }: { label: string; value: string; valueClass?: string }) {
+function Summary({ label, value, valueClass = "" }: { label: string; value: React.ReactNode; valueClass?: string }) {
   return (
     <div className="card px-3 py-2 text-left sm:text-right">
       <p className="text-xs text-muted">{label}</p>

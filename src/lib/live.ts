@@ -101,6 +101,11 @@ const getRanksForKey = unstable_cache(
   { revalidate: 60 * 10 },
 );
 
+/** Current Solo/Duo and Flex ranks of a player (PUUID from our own Riot key). */
+export function getRanks(puuid: string) {
+  return getRanksForKey(puuid, riotKeyTag());
+}
+
 /**
  * Spectator doesn't say who plays which lane. We pick, per team, the assignment that best fits
  * how often each champion is played in each lane (OP.GG meta), with Smite forcing the jungler.

@@ -5,7 +5,9 @@ import { notFound } from "next/navigation";
 import { ChampIcon } from "@/components/ChampIcon";
 import { Markdown } from "@/components/Markdown";
 import { MatchBadge } from "@/components/MatchBadge";
+import { MatchPlayers } from "@/components/MatchPlayers";
 import { MatchTimeline } from "@/components/MatchTimeline";
+import { RankChip } from "@/components/RankText";
 import { opggMatchUrl } from "@/lib/config";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, int, opScore } from "@/lib/format";
@@ -57,6 +59,11 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
               )}{" "}
               · {dateTimeBR(match.played_at)} · {duration(match.duration_s)}
             </p>
+            {match.avg_tier && (
+              <p className="mt-0.5 text-sm text-muted">
+                Elo médio: <RankChip tier={match.avg_tier} division={match.avg_division} className="text-fg" />
+              </p>
+            )}
           </div>
           {match.badge && (
             <div className="ml-auto">
@@ -101,6 +108,17 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
           </div>
         )}
       </section>
+
+      <Suspense
+        fallback={
+          <section className="card p-5">
+            <h2 className="text-lg font-semibold">Jogadores</h2>
+            <p className="mt-2 animate-pulse text-sm text-muted">Carregando jogadores e elos da API da Riot…</p>
+          </section>
+        }
+      >
+        <MatchPlayers match={match} />
+      </Suspense>
 
       <Suspense
         fallback={

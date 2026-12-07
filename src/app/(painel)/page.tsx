@@ -23,6 +23,8 @@ import {
   wrClass,
 } from "@/lib/format";
 import { getBadges, syncMatches, type Badge } from "@/lib/matches";
+import { RankChip } from "@/components/RankText";
+import { averageRank, rankLabel } from "@/lib/rank";
 import { getChampions, getProfile, type Champion } from "@/lib/opgg/api";
 
 export const metadata = { title: "Painel · LoL Painel" };
@@ -205,14 +207,21 @@ async function MatchesSection() {
   const { byId, version } = maps;
   const real = matches.filter((m) => m.game_length_second > 300);
   const wins = real.filter((m) => m.participants[0]?.stats.result === "WIN").length;
+  const avg = averageRank(real.map((m) => ({ tier: m.average_tier_info?.tier, division: m.average_tier_info?.division })));
 
   return (
     <section>
       <SyncToasts {...syncInfo} />
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">Últimas partidas</h2>
-        <span className="text-sm text-muted">
+        <span className="text-right text-sm text-muted">
           {wins}V {real.length - wins}D nas últimas {real.length}
+          {avg && (
+            <>
+              {" · elo médio "}
+              <RankChip tier={avg.tier} division={avg.division} className="text-fg" />
+            </>
+          )}
         </span>
       </div>
       <ul className="flex flex-col gap-2">
@@ -240,6 +249,9 @@ async function MatchesSection() {
                 </p>
                 <p className="truncate text-xs text-muted" title={dateTimeBR(m.created_at)}>
                   {QUEUE_LABEL[m.game_type] ?? m.game_type} · {timeAgo(m.created_at)}
+                  {m.average_tier_info?.tier && (
+                    <span title="Elo médio dos 10 jogadores"> · {rankLabel(m.average_tier_info.tier, m.average_tier_info.division)}</span>
+                  )}
                 </p>
               </div>
               <div className="text-right sm:min-w-24 sm:text-left">

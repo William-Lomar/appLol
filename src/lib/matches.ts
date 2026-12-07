@@ -46,6 +46,8 @@ export type StoredMatch = {
   op_score: number | null;
   badge: Badge | null;
   riot_match_id: string | null;
+  avg_tier: string | null;
+  avg_division: number | null;
   items: number[];
   items_names: string[];
   analise: string | null;
@@ -61,7 +63,7 @@ function owner() {
 /** Remakes (≤ 5 min) are not worth keeping. */
 export const MIN_DURATION_S = 300;
 
-/** Inserts matches not yet stored. Existing rows (and their analysis) are left untouched. */
+/** Inserts matches not yet stored and returns how many were new. Existing rows (and their analysis) are left untouched. */
 export async function storeMatches(matches: Match[]): Promise<number> {
   const rows = matches
     .filter((m) => m.participants[0] && m.game_length_second > MIN_DURATION_S)
@@ -87,6 +89,8 @@ export async function storeMatches(matches: Match[]): Promise<number> {
         op_score: p.stats.op_score ?? null,
         items: p.items ?? [],
         items_names: p.items_names ?? [],
+        avg_tier: m.average_tier_info?.tier ?? null,
+        avg_division: m.average_tier_info?.division ?? null,
       };
     });
   if (!rows.length) return 0;
@@ -96,24 +100,31 @@ export async function storeMatches(matches: Match[]): Promise<number> {
   const inserted = (await sql`
     INSERT INTO matches (
       id, username, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-      kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, items, items_names
+      kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, items, items_names,
+      avg_tier, avg_division
     )
     SELECT
       r.id, ${owner()}, r.played_at, r.game_type, r.duration_s, r.champion_id, r.champion_name, r.position, r.result,
       r.kills, r.deaths, r.assists, r.cs, r.damage, r.gold, r.wards_placed, r.op_score_rank, r.op_score,
       ARRAY(SELECT jsonb_array_elements_text(r.items)::int),
-      ARRAY(SELECT jsonb_array_elements_text(r.items_names))
+      ARRAY(SELECT jsonb_array_elements_text(r.items_names)),
+      r.avg_tier, r.avg_division
     FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(
       id text, played_at timestamptz, game_type text, duration_s int, champion_id int, champion_name text,
       position text, result text, kills int, deaths int, assists int, cs int, damage int, gold int,
-      wards_placed int, op_score_rank int, op_score real, items jsonb, items_names jsonb
+      wards_placed int, op_score_rank int, op_score real, items jsonb, items_names jsonb,
+      avg_tier text, avg_division int
     )
-    -- Never touches the analysis; only fills the score on rows stored before it existed.
-    ON CONFLICT (id) DO UPDATE SET op_score = EXCLUDED.op_score
-      WHERE matches.op_score IS NULL AND EXCLUDED.op_score IS NOT NULL
-    RETURNING id
-  `) as { id: string }[];
-  return inserted.length; // new rows plus backfilled scores
+    -- Never touches the analysis; only fills columns on rows stored before they existed.
+    ON CONFLICT (id) DO UPDATE SET
+      op_score = COALESCE(matches.op_score, EXCLUDED.op_score),
+      avg_tier = COALESCE(matches.avg_tier, EXCLUDED.avg_tier),
+      avg_division = COALESCE(matches.avg_division, EXCLUDED.avg_division)
+      WHERE (matches.op_score IS NULL AND EXCLUDED.op_score IS NOT NULL)
+         OR (matches.avg_tier IS NULL AND EXCLUDED.avg_tier IS NOT NULL)
+    RETURNING (xmax = 0) AS is_new
+  `) as { is_new: boolean }[];
+  return inserted.filter((r) => r.is_new).length; // backfills are not new games
 }
 
 /**
@@ -184,7 +195,7 @@ export async function listStoredMatches(limit = 200): Promise<StoredMatch[]> {
   const sql = getSql();
   return (await sql`
     SELECT id, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, riot_match_id, items, items_names,
+           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, riot_match_id, avg_tier, avg_division, items, items_names,
            analise, analise_updated_at
     FROM matches
     WHERE username = ${owner()}
@@ -198,7 +209,7 @@ export async function getStoredMatch(id: string): Promise<StoredMatch | null> {
   const sql = getSql();
   const rows = (await sql`
     SELECT id, played_at, game_type, duration_s, champion_id, champion_name, position, result,
-           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, riot_match_id, items, items_names,
+           kills, deaths, assists, cs, damage, gold, wards_placed, op_score_rank, op_score, badge, riot_match_id, avg_tier, avg_division, items, items_names,
            analise, analise_updated_at
     FROM matches
     WHERE username = ${owner()} AND id = ${id}

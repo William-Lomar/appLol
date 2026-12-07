@@ -19,16 +19,34 @@ export type TimelineResult =
   | { ok: true; digest: TimelineDigest }
   | { ok: false; reason: "no-key" | "not-found" | "error"; message?: string };
 
-export async function getMatchTimeline(match: StoredMatch & { riot_match_id?: string | null }): Promise<TimelineResult> {
+/** The Riot id (BR1_…) of a stored match, found once and saved on the row. */
+export async function resolveRiotMatchId(match: StoredMatch): Promise<string | null> {
+  if (match.riot_match_id) return match.riot_match_id;
+  // The match page asks for it from two sections at once: search only once.
+  let pending = searching.get(match.id);
+  if (!pending) {
+    pending = (async () => {
+      const riotId = await findRiotMatchId(match.played_at, match.duration_s, match.champion_id);
+      if (riotId) {
+        await ensureSchema();
+        await getSql()`UPDATE matches SET riot_match_id = ${riotId} WHERE id = ${match.id}`;
+      }
+      return riotId;
+    })().finally(() => searching.delete(match.id));
+    searching.set(match.id, pending);
+  }
+  const riotId = await pending;
+  if (riotId) match.riot_match_id = riotId;
+  return riotId;
+}
+
+const searching = new Map<string, Promise<string | null>>();
+
+export async function getMatchTimeline(match: StoredMatch): Promise<TimelineResult> {
   if (!hasRiotKey()) return { ok: false, reason: "no-key" };
   try {
-    let riotId = match.riot_match_id ?? null;
-    if (!riotId) {
-      riotId = await findRiotMatchId(match.played_at, match.duration_s, match.champion_id);
-      if (!riotId) return { ok: false, reason: "not-found" };
-      await ensureSchema();
-      await getSql()`UPDATE matches SET riot_match_id = ${riotId} WHERE id = ${match.id}`;
-    }
+    const riotId = await resolveRiotMatchId(match);
+    if (!riotId) return { ok: false, reason: "not-found" };
     return { ok: true, digest: await getDigest(riotId) };
   } catch (e) {
     console.error("getMatchTimeline", match.id, e);

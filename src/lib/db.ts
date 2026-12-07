@@ -51,6 +51,9 @@ const SCHEMA = [
   `ALTER TABLE matches ADD COLUMN IF NOT EXISTS badge_checked_at timestamptz`,
   // Riot match id (e.g. BR1_123), found from the game end time and duration.
   `ALTER TABLE matches ADD COLUMN IF NOT EXISTS riot_match_id text`,
+  // Average rank of the 10 players (OP.GG), e.g. BRONZE / 2.
+  `ALTER TABLE matches ADD COLUMN IF NOT EXISTS avg_tier text`,
+  `ALTER TABLE matches ADD COLUMN IF NOT EXISTS avg_division integer`,
 ];
 
 /** Creates the schema on first use (idempotent). */

@@ -94,6 +94,30 @@ export type RiotParticipant = {
   championName: string;
   teamPosition: string;
   riotIdGameName: string;
+  riotIdTagline: string;
+  win: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  damage: number;
+  gold: number;
+  champLevel: number;
+  items: number[];
+};
+
+type RawParticipant = Omit<RiotParticipant, "cs" | "damage" | "gold" | "items"> & {
+  totalMinionsKilled: number;
+  neutralMinionsKilled: number;
+  totalDamageDealtToChampions: number;
+  goldEarned: number;
+  item0: number;
+  item1: number;
+  item2: number;
+  item3: number;
+  item4: number;
+  item5: number;
+  item6: number;
 };
 
 export type RiotMatchInfo = {
@@ -107,7 +131,9 @@ export type RiotMatchInfo = {
 const getRiotMatchInfoForKey = unstable_cache(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- part of the cache key
   async (matchId: string, _keyTag: string): Promise<RiotMatchInfo> => {
-    const m = await riot<{ metadata: { matchId: string }; info: RiotMatchInfo }>(`/lol/match/v5/matches/${matchId}`);
+    const m = await riot<{ metadata: { matchId: string }; info: Omit<RiotMatchInfo, "participants"> & { participants: RawParticipant[] } }>(
+      `/lol/match/v5/matches/${matchId}`,
+    );
     return {
       matchId: m.metadata.matchId,
       gameCreation: m.info.gameCreation,
@@ -121,14 +147,24 @@ const getRiotMatchInfoForKey = unstable_cache(
         championName: p.championName,
         teamPosition: p.teamPosition,
         riotIdGameName: p.riotIdGameName,
+        riotIdTagline: p.riotIdTagline,
+        win: p.win,
+        kills: p.kills,
+        deaths: p.deaths,
+        assists: p.assists,
+        cs: p.totalMinionsKilled + p.neutralMinionsKilled,
+        damage: p.totalDamageDealtToChampions,
+        gold: p.goldEarned,
+        champLevel: p.champLevel,
+        items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6],
       })),
     };
   },
-  ["riot-match-info-v2"],
+  ["riot-match-info-v3"],
   { revalidate: MONTH },
 );
 
-function getRiotMatchInfo(matchId: string) {
+export function getRiotMatchInfo(matchId: string) {
   return getRiotMatchInfoForKey(matchId, keyTag());
 }
 
