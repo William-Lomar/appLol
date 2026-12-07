@@ -9,9 +9,11 @@ import { buildTimelineDigest, findRiotMatchId, hasRiotKey, type TimelineDigest }
 const getDigest = unstable_cache(
   async (riotMatchId: string): Promise<TimelineDigest> => {
     const items = await getItems();
-    return buildTimelineDigest(riotMatchId, (id) => isFinishedItem(items, id));
+    return buildTimelineDigest(riotMatchId, (id) =>
+      items[id] ? { finished: isFinishedItem(items, id), cost: items[id].total, consumable: items[id].consumable } : undefined,
+    );
   },
-  ["riot-timeline-digest-v4"],
+  ["riot-timeline-digest-v5"],
   { revalidate: 60 * 60 * 24 * 30 },
 );
 

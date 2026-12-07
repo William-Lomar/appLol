@@ -91,7 +91,7 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
             <>
               <DeathList
                 deaths={d.myDeaths.map(
-                  ({ t, killerId, assisterIds, x, y, zone, gank }) => ({
+                  ({ t, killerId, assisterIds, x, y, zone, gank, lane }) => ({
                     t,
                     killerId,
                     assisterIds,
@@ -99,6 +99,7 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
                     y: y ?? null,
                     zone,
                     gank,
+                    lane: lane ?? [],
                   }),
                 )}
                 players={d.players.map((p) => ({
@@ -106,12 +107,21 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
                   championKey: keyById.get(p.championId) ?? p.champion,
                   championName: p.champion,
                   position: p.position,
+                  ally: p.team === d.me.team,
+                  isMe: p.id === d.me.id,
                 }))}
+                itemNames={Object.fromEntries(
+                  [...new Set(d.myDeaths.flatMap((x) => (x.lane ?? []).flatMap((s) => s.items)))].map((id) => [
+                    id,
+                    items[id]?.name ?? String(id),
+                  ]),
+                )}
                 version={version}
                 mapUrl={`https://ddragon.leagueoflegends.com/cdn/${version}/img/map/map11.png`}
               />
               <p className="mt-1.5 text-xs text-muted">
-                Passe o mouse ou toque numa morte para ver o local no mapa.
+                Passe o mouse ou toque numa morte para ver o local no mapa. Embaixo de cada uma: nível e itens da sua rota e da
+                rota deles naquele momento (o número é o valor em ouro do inventário; em vermelho, quem participou da morte).
               </p>
             </>
           )}

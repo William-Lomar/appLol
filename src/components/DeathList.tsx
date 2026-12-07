@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { LaneIcon } from "./Lane";
 import { PlayerIcon } from "./PlayerIcon";
 
-export type DeathPlayer = { id: number; championKey: string; championName: string; position: string };
+export type DeathPlayer = { id: number; championKey: string; championName: string; position: string; ally: boolean; isMe: boolean };
+export type DeathSnapshot = { id: number; level: number; gold: number; itemGold: number; items: number[]; inLane: boolean };
 export type DeathItem = {
   t: number;
   killerId: number | null;
@@ -13,7 +14,15 @@ export type DeathItem = {
   y: number | null;
   zone: string;
   gank: boolean;
+  /** Levels and items of the lane players (and anyone in the kill) at that moment. */
+  lane: DeathSnapshot[];
 };
+
+function thousands(n: number) {
+  const v = Math.abs(n);
+  const s = v >= 1000 ? `${(v / 1000).toFixed(1).replace(".", ",")} mil` : String(Math.round(v));
+  return n > 0 ? `+${s}` : n < 0 ? `−${s}` : "0";
+}
 
 /** Summoner's Rift playable area in game units (origin bottom-left, blue base). */
 const MAP_SIZE = 14870;
@@ -85,11 +94,13 @@ export function DeathList({
   players,
   version,
   mapUrl,
+  itemNames,
 }: {
   deaths: DeathItem[];
   players: DeathPlayer[];
   version: string;
   mapUrl: string;
+  itemNames: Record<number, string>;
 }) {
   const byId = new Map(players.map((p) => [p.id, p]));
   const [hovered, setHovered] = useState<number | null>(null);
@@ -165,6 +176,7 @@ export function DeathList({
               </span>
             </span>
           </button>
+          <LaneState death={x} byId={byId} version={version} itemNames={itemNames} />
           {open === i && (
             <div className="absolute top-full right-0 z-30 mt-1.5 rounded-xl border border-border bg-surface p-3 shadow-2xl shadow-black/60">
               <MiniMap death={x} mapUrl={mapUrl} />
@@ -173,5 +185,102 @@ export function DeathList({
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Who was ahead at the moment of the death: level and items of each side. */
+function LaneState({
+  death,
+  byId,
+  version,
+  itemNames,
+}: {
+  death: DeathItem;
+  byId: Map<number, DeathPlayer>;
+  version: string;
+  itemNames: Record<number, string>;
+}) {
+  if (!death.lane.length) return null;
+  const rows = death.lane.filter((s) => byId.has(s.id));
+  const allies = rows.filter((s) => byId.get(s.id)!.ally);
+  const enemies = rows.filter((s) => !byId.get(s.id)!.ally);
+  // Compare like with like: your lane against theirs (people who only joined the kill are listed, not counted).
+  const laneOnly = (list: DeathSnapshot[]) => list.filter((s) => s.inLane);
+  const sum = (list: DeathSnapshot[], k: "level" | "itemGold") => laneOnly(list).reduce((a, s) => a + s[k], 0);
+  const avgLevel = (list: DeathSnapshot[]) => {
+    const l = laneOnly(list);
+    return l.length ? sum(list, "level") / l.length : 0;
+  };
+  const levelDiff = avgLevel(allies) - avgLevel(enemies);
+  const itemDiff = sum(allies, "itemGold") - sum(enemies, "itemGold");
+  const involved = new Set([death.killerId, ...death.assisterIds]);
+
+  const side = (list: DeathSnapshot[], label: string) => (
+    <div className="flex min-w-0 flex-col gap-1">
+      <p className="text-[10px] tracking-wide text-muted uppercase">{label}</p>
+      {list.map((s) => {
+        const p = byId.get(s.id)!;
+        return (
+          <div key={s.id} className="flex items-center gap-1.5">
+            <span className="relative shrink-0">
+              <PlayerIcon
+                championKey={p.championKey}
+                championName={p.championName}
+                position={p.position}
+                version={version}
+                size={24}
+              />
+            </span>
+            <span
+              className={`w-9 shrink-0 text-xs ${p.isMe ? "font-semibold text-gold-strong" : involved.has(s.id) ? "text-loss" : "text-fg"}`}
+              title={involved.has(s.id) ? "Participou da sua morte" : undefined}
+            >
+              Nv {s.level}
+            </span>
+            {!s.inLane && <span className="sr-only">(veio de fora da rota)</span>}
+            <span className="flex min-w-0 flex-wrap items-center gap-0.5">
+              {s.items.map((id, k) => (
+                <img
+                  key={`${id}-${k}`}
+                  src={`https://ddragon.leagueoflegends.com/cdn/${version}/img/item/${id}.png`}
+                  alt={itemNames[id] ?? ""}
+                  title={itemNames[id] ?? String(id)}
+                  width={18}
+                  height={18}
+                  loading="lazy"
+                  className="rounded-sm"
+                />
+              ))}
+              <span className="ml-0.5 text-[11px] whitespace-nowrap text-muted" title="Valor em ouro de tudo no inventário">
+                {s.itemGold >= 1000 ? `${(s.itemGold / 1000).toFixed(1).replace(".", ",")} mil` : s.itemGold}
+              </span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg bg-bg/40 px-3 py-2">
+      {side(allies, "Vocês")}
+      {side(enemies, "Eles")}
+      <p className="col-span-2 flex flex-wrap gap-x-3 text-xs text-muted">
+        <span>
+          Rota: nível médio{" "}
+          <span className={levelDiff >= 0.5 ? "text-win" : levelDiff <= -0.5 ? "text-loss" : "text-fg"}>
+            {levelDiff > 0 ? "+" : levelDiff < 0 ? "−" : ""}
+            {Math.abs(levelDiff).toFixed(1).replace(".", ",")}
+          </span>
+        </span>
+        <span>
+          Itens{" "}
+          <span className={itemDiff >= 300 ? "text-win" : itemDiff <= -300 ? "text-loss" : "text-fg"}>
+            {thousands(itemDiff)}
+          </span>{" "}
+          de ouro
+        </span>
+      </p>
+    </div>
   );
 }

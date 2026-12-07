@@ -223,6 +223,7 @@ type TimelineEvent = {
   assistingParticipantIds?: number[];
   position?: { x: number; y: number };
   itemId?: number;
+  level?: number;
   beforeId?: number;
   afterId?: number;
   monsterType?: string;
@@ -237,6 +238,23 @@ type TimelineEvent = {
 };
 
 export type DigestPlayer = { id: number; champion: string; championId: number; team: number; position: string };
+
+/** One player's state at the moment of a death. */
+export type DeathSnapshot = {
+  id: number;
+  level: number;
+  /** Gold earned so far (interpolated between the minute frames). */
+  gold: number;
+  /** Gold value of everything in the inventory (components included). */
+  itemGold: number;
+  /** Finished items held, in purchase order. */
+  items: number[];
+  /** Part of the lane matchup (false: only joined the kill). */
+  inLane: boolean;
+};
+
+/** What the digest needs to know about an item. */
+export type ItemMeta = { finished: boolean; cost: number; consumable: boolean };
 
 export type TimelineDigest = {
   matchId: string;
@@ -269,6 +287,8 @@ export type TimelineDigest = {
     zone: string;
     gank: boolean;
     shutdown: number;
+    /** Lane players (you, your lane partner, their duo) and anyone in the kill: levels and items. */
+    lane: DeathSnapshot[];
   }[];
   myKills: { t: number; victimId: number; victim: string; solo: boolean }[];
   /** Completed items (legendaries and boots) in purchase order. */
@@ -320,8 +340,9 @@ const DRAGON_LABEL: Record<string, string> = {
 
 export async function buildTimelineDigest(
   matchId: string,
-  isCompletedItem: (id: number) => boolean,
+  itemMeta: (id: number) => ItemMeta | undefined,
 ): Promise<TimelineDigest> {
+  const isCompletedItem = (id: number) => !!itemMeta(id)?.finished;
   const [puuid, info] = await Promise.all([getPuuid(), getRiotMatchInfo(matchId)]);
   const tl = await riot<{ info: { frames: Frame[] } }>(`/lol/match/v5/matches/${matchId}/timeline`);
 
@@ -361,6 +382,54 @@ export async function buildTimelineDigest(
     };
   });
 
+  // Bot lane is a 2v2: count the lane partner on both sides.
+  const duo = (team: number, pos: string) =>
+    players.filter(
+      (p) =>
+        p.team === team &&
+        (p.position === pos || (pos === "BOTTOM" && p.position === "UTILITY") || (pos === "UTILITY" && p.position === "BOTTOM")),
+    );
+  const laneIds = [
+    ...duo(me.team, me.position).map((p) => p.id),
+    ...(me.position ? duo(me.team === 100 ? 200 : 100, me.position).map((p) => p.id) : []),
+  ];
+  if (!laneIds.includes(me.id)) laneIds.unshift(me.id);
+
+  // Inventory and level of every player, replayed event by event.
+  const inventory = new Map<number, number[]>(players.map((p) => [p.id, []]));
+  const level = new Map<number, number>(players.map((p) => [p.id, 1]));
+  const removeItem = (pid: number, itemId: number) => {
+    const inv = inventory.get(pid);
+    const i = inv ? inv.lastIndexOf(itemId) : -1;
+    if (inv && i >= 0) inv.splice(i, 1);
+  };
+  const goldAt = (pid: number, ms: number) => {
+    const frames = tl.info.frames;
+    let i = frames.findIndex((f) => f.timestamp > ms);
+    if (i < 0) i = frames.length;
+    const a = frames[Math.max(0, i - 1)];
+    const b = frames[i];
+    const ga = a.participantFrames[String(pid)]?.totalGold ?? 0;
+    if (!b) return ga;
+    const gb = b.participantFrames[String(pid)]?.totalGold ?? ga;
+    const k = (ms - a.timestamp) / Math.max(1, b.timestamp - a.timestamp);
+    return Math.round(ga + (gb - ga) * Math.min(1, Math.max(0, k)));
+  };
+  const snapshot = (pid: number, ms: number): DeathSnapshot => {
+    const inv = inventory.get(pid) ?? [];
+    return {
+      id: pid,
+      level: level.get(pid) ?? 1,
+      gold: goldAt(pid, ms),
+      itemGold: inv.reduce((sum, id) => {
+        const m = itemMeta(id);
+        return sum + (m && !m.consumable ? m.cost : 0);
+      }, 0),
+      items: inv.filter((id) => isCompletedItem(id)),
+      inLane: laneIds.includes(pid),
+    };
+  };
+
   const myDeaths: TimelineDigest["myDeaths"] = [];
   const myKills: TimelineDigest["myKills"] = [];
   const purchases: { t: number; itemId: number }[] = [];
@@ -370,6 +439,15 @@ export async function buildTimelineDigest(
   for (const f of tl.info.frames) {
     for (const e of f.events) {
       const t = Math.round(e.timestamp / 1000);
+      const pid = e.participantId;
+      if (pid && inventory.has(pid)) {
+        if (e.type === "ITEM_PURCHASED" && e.itemId) inventory.get(pid)!.push(e.itemId);
+        else if ((e.type === "ITEM_SOLD" || e.type === "ITEM_DESTROYED") && e.itemId) removeItem(pid, e.itemId);
+        else if (e.type === "ITEM_UNDO") {
+          if (e.beforeId) removeItem(pid, e.beforeId);
+          if (e.afterId) inventory.get(pid)!.push(e.afterId);
+        } else if (e.type === "LEVEL_UP" && e.level) level.set(pid, e.level);
+      }
       if (e.type === "CHAMPION_KILL") {
         const killerTeam = e.killerId ? byId.get(e.killerId)?.team : e.victimId ? (byId.get(e.victimId)!.team === 100 ? 200 : 100) : undefined;
         if (!firstBlood && e.killerId) {
@@ -390,6 +468,9 @@ export async function buildTimelineDigest(
             zone: zoneOf(e.position, me.team),
             gank: !!enemyJungler && involved.includes(enemyJungler.id),
             shutdown: e.shutdownBounty ?? 0,
+            lane: [
+              ...new Set([...laneIds, ...involved.filter((id): id is number => !!id && byId.has(id))]),
+            ].map((id) => snapshot(id, e.timestamp)),
           });
         }
         if (e.killerId === me.id && e.victimId) {
