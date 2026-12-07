@@ -3,6 +3,7 @@ import { SyncToasts } from "@/components/SyncToasts";
 import { ServerToast } from "@/components/Toasts";
 import { Lane } from "@/components/Lane";
 import { Suspense } from "react";
+import { RefreshDashboard } from "./RefreshDashboard";
 import { ChampIcon } from "@/components/ChampIcon";
 import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
@@ -34,6 +35,9 @@ async function championMap() {
 export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-8">
+      <div className="-mb-5 flex justify-end">
+        <RefreshDashboard />
+      </div>
       <Suspense fallback={<div className="card h-36 animate-pulse" />}>
         <ProfileSection />
       </Suspense>

@@ -80,6 +80,10 @@ export type Profile = {
   } | null;
 };
 
+/** Cache tags for the home page data, cleared by the "Atualizar" button. */
+export const OPGG_PROFILE_TAG = "opgg-profile";
+export const OPGG_MATCHES_TAG = "opgg-matches";
+
 export const getProfile = unstable_cache(
   async (gameName: string, tagLine: string, region: string): Promise<Profile> => {
     const r = await callOpgg<{ data: { summoner: Profile } }>("lol_get_summoner_profile", {
@@ -97,7 +101,7 @@ export const getProfile = unstable_cache(
     return r.data.summoner;
   },
   ["opgg-profile-v1"],
-  { revalidate: 60 * 5 },
+  { revalidate: 60 * 5, tags: [OPGG_PROFILE_TAG] },
 );
 
 export type Match = {
@@ -144,7 +148,7 @@ export const getMatches = unstable_cache(
     return r.data.game_history ?? [];
   },
   ["opgg-matches-v3"],
-  { revalidate: 60 * 5 },
+  { revalidate: 60 * 5, tags: [OPGG_MATCHES_TAG] },
 );
 
 // ---------- Matchups ----------
