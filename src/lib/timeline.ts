@@ -13,7 +13,7 @@ const getDigest = unstable_cache(
       items[id] ? { finished: isFinishedItem(items, id), cost: items[id].total, consumable: items[id].consumable } : undefined,
     );
   },
-  ["riot-timeline-digest-v5"],
+  ["riot-timeline-digest-v7"],
   { revalidate: 60 * 60 * 24 * 30 },
 );
 

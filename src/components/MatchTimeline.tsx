@@ -121,7 +121,7 @@ export async function MatchTimeline({ match }: { match: StoredMatch }) {
               />
               <p className="mt-1.5 text-xs text-muted">
                 Passe o mouse ou toque numa morte para ver o local no mapa. Embaixo de cada uma: nível e itens da sua rota e da
-                rota deles naquele momento (o número é o valor em ouro do inventário; em vermelho, quem participou da morte).
+                rota deles naquele momento (o número é o valor em ouro do inventário, e “no bolso” é o ouro ainda não gasto; em vermelho, quem participou da morte).
               </p>
             </>
           )}

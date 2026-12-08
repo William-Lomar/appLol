@@ -204,6 +204,7 @@ type Frame = {
     {
       participantId: number;
       totalGold: number;
+      currentGold: number;
       level: number;
       xp: number;
       minionsKilled: number;
@@ -247,6 +248,8 @@ export type DeathSnapshot = {
   gold: number;
   /** Gold value of everything in the inventory (components included). */
   itemGold: number;
+  /** Unspent gold (estimated from the last minute frame, gold earned and purchases since). */
+  pocket: number;
   /** Finished items held, in purchase order. */
   items: number[];
   /** Part of the lane matchup (false: only joined the kill). */
@@ -415,12 +418,19 @@ export async function buildTimelineDigest(
     const k = (ms - a.timestamp) / Math.max(1, b.timestamp - a.timestamp);
     return Math.round(ga + (gb - ga) * Math.min(1, Math.max(0, k)));
   };
+  // Everything bought, consumables included: what was spent since the last frame.
+  const spentValue = (pid: number) =>
+    (inventory.get(pid) ?? []).reduce((sum, id) => sum + (itemMeta(id)?.cost ?? 0), 0);
+  const base = new Map<number, { current: number; total: number; spent: number }>();
   const snapshot = (pid: number, ms: number): DeathSnapshot => {
     const inv = inventory.get(pid) ?? [];
+    const gold = goldAt(pid, ms);
+    const b = base.get(pid);
     return {
       id: pid,
       level: level.get(pid) ?? 1,
-      gold: goldAt(pid, ms),
+      gold,
+      pocket: b ? Math.max(0, Math.round(b.current + (gold - b.total) - (spentValue(pid) - b.spent))) : 0,
       itemGold: inv.reduce((sum, id) => {
         const m = itemMeta(id);
         return sum + (m && !m.consumable ? m.cost : 0);
@@ -437,6 +447,7 @@ export async function buildTimelineDigest(
   let firstBlood: TimelineDigest["firstBlood"] = null;
 
   for (const f of tl.info.frames) {
+    // A frame's events happened before its timestamp; its gold numbers are the state after them.
     for (const e of f.events) {
       const t = Math.round(e.timestamp / 1000);
       const pid = e.participantId;
@@ -496,6 +507,9 @@ export async function buildTimelineDigest(
         const kind = e.buildingType === "INHIBITOR_BUILDING" ? "Inibidor" : "Torre";
         objectives.push({ t, team: e.teamId === me.team ? "eles" : "nós", kind, detail: lane });
       }
+    }
+    for (const pf of Object.values(f.participantFrames)) {
+      base.set(pf.participantId, { current: pf.currentGold, total: pf.totalGold, spent: spentValue(pf.participantId) });
     }
   }
 

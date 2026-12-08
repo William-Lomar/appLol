@@ -5,7 +5,7 @@ import { LaneIcon } from "./Lane";
 import { PlayerIcon } from "./PlayerIcon";
 
 export type DeathPlayer = { id: number; championKey: string; championName: string; position: string; ally: boolean; isMe: boolean };
-export type DeathSnapshot = { id: number; level: number; gold: number; itemGold: number; items: number[]; inLane: boolean };
+export type DeathSnapshot = { id: number; level: number; gold: number; itemGold: number; pocket: number; items: number[]; inLane: boolean };
 export type DeathItem = {
   t: number;
   killerId: number | null;
@@ -17,6 +17,10 @@ export type DeathItem = {
   /** Levels and items of the lane players (and anyone in the kill) at that moment. */
   lane: DeathSnapshot[];
 };
+
+function short(n: number) {
+  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",")} mil` : String(n);
+}
 
 function thousands(n: number) {
   const v = Math.abs(n);
@@ -214,6 +218,7 @@ function LaneState({
   const levelDiff = avgLevel(allies) - avgLevel(enemies);
   const itemDiff = sum(allies, "itemGold") - sum(enemies, "itemGold");
   const involved = new Set([death.killerId, ...death.assisterIds]);
+  const mine = rows.find((s) => byId.get(s.id)!.isMe);
 
   const side = (list: DeathSnapshot[], label: string) => (
     <div className="flex min-w-0 flex-col gap-1">
@@ -252,8 +257,16 @@ function LaneState({
                 />
               ))}
               <span className="ml-0.5 text-[11px] whitespace-nowrap text-muted" title="Valor em ouro de tudo no inventário">
-                {s.itemGold >= 1000 ? `${(s.itemGold / 1000).toFixed(1).replace(".", ",")} mil` : s.itemGold}
+                {short(s.itemGold)}
               </span>
+              {s.pocket >= 300 && (
+                <span
+                  className={`text-[11px] whitespace-nowrap ${s.pocket >= 1000 ? "text-warn" : "text-muted"}`}
+                  title="Ouro no bolso (não gasto), estimado"
+                >
+                  · {short(s.pocket)} no bolso
+                </span>
+              )}
             </span>
           </div>
         );
@@ -280,6 +293,11 @@ function LaneState({
           </span>{" "}
           de ouro
         </span>
+        {mine && mine.pocket >= 1000 && (
+          <span className="rounded bg-warn/15 px-1.5 font-medium text-warn">
+            Você morreu com {short(mine.pocket)} sem gastar
+          </span>
+        )}
       </p>
     </div>
   );
