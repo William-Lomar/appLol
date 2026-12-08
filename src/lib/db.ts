@@ -24,6 +24,16 @@ const SCHEMA = [
      riot_region     text NOT NULL DEFAULT 'BR',
      created_at      timestamptz NOT NULL DEFAULT now()
    )`,
+  // API tokens for the MCP endpoint (npm run usuario -- token). Only the SHA-256 is kept.
+  `CREATE TABLE IF NOT EXISTS api_tokens (
+     id            serial PRIMARY KEY,
+     username      text NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+     name          text NOT NULL,
+     token_hash    text NOT NULL UNIQUE,
+     created_at    timestamptz NOT NULL DEFAULT now(),
+     last_used_at  timestamptz,
+     revoked_at    timestamptz
+   )`,
   `CREATE TABLE IF NOT EXISTS favorites (
      username   text PRIMARY KEY,
      data       jsonb NOT NULL,

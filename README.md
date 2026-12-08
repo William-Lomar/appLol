@@ -45,6 +45,26 @@ VALUES ('usuario', '<saída do npm run usuario -- hash>', 'Nome', 'TAG', 'BR');
 
 `favorites` e `matches` são separados pela coluna `username`; a chave das partidas é `(username, id)`, então dois usuários podem ter a mesma partida.
 
+## MCP (análises no Claude Code)
+
+O app expõe um servidor MCP em `/api/mcp` (Streamable HTTP). Cada usuário usa um token próprio e só enxerga os próprios dados.
+
+```bash
+npm run usuario -- token <usuario> "notebook"   # mostra o token uma única vez
+npm run usuario -- tokens <usuario>             # lista (criação, último uso)
+npm run usuario -- revogar <id>
+```
+
+No Claude Code do usuário:
+
+```bash
+claude mcp add --transport http --scope user lol-painel https://lol-painel.vercel.app/api/mcp --header "Authorization: Bearer <token>"
+```
+
+Ferramentas: `listar_partidas` (sincroniza com o OP.GG e filtra por fila / com ou sem análise), `detalhe_partida` (estatísticas, 10 jogadores com elo e linha do tempo da API da Riot), `salvar_analise` (Markdown; vazio apaga), `favoritos` e `matchup`.
+
+Os tokens ficam na tabela `api_tokens` (só o SHA-256). `src/app/api/mcp/route.ts` valida o token e roda o código do app dentro de `runAsUser`, então `requireUser()` devolve o dono do token em vez de ler o cookie.
+
 ## Como funciona
 
 - `src/lib/opgg/client.ts` chama as ferramentas do MCP do OP.GG por JSON-RPC.

@@ -7,11 +7,15 @@
 //       inserts the user (região default BR)
 //   npm run usuario -- senha <usuario> <nova-senha>
 //   npm run usuario -- list
+//   npm run usuario -- token <usuario> [nome]
+//       creates an API token for the MCP endpoint (shown once; only its SHA-256 is stored)
+//   npm run usuario -- tokens <usuario>
+//   npm run usuario -- revogar <id>
 //
 // Reads DATABASE_URL from .env.local (see package.json).
 // Hash format (same as src/lib/password.ts): scrypt$N$r$p$<salt hex>$<hash hex>
 
-import { randomBytes, scryptSync } from "node:crypto";
+import { createHash, randomBytes, scryptSync } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 
 const N = 16384, R = 8, P = 1, KEYLEN = 64;
@@ -38,6 +42,19 @@ async function ensureUsers(sql) {
   )`);
 }
 
+async function ensureTokens(sql) {
+  await ensureUsers(sql);
+  await sql.query(`CREATE TABLE IF NOT EXISTS api_tokens (
+    id            serial PRIMARY KEY,
+    username      text NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+    name          text NOT NULL,
+    token_hash    text NOT NULL UNIQUE,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    last_used_at  timestamptz,
+    revoked_at    timestamptz
+  )`);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 
 function usage() {
@@ -45,7 +62,10 @@ function usage() {
   npm run usuario -- hash <senha>
   npm run usuario -- add <usuario> <senha> "<Nome#TAG>" [região]
   npm run usuario -- senha <usuario> <nova-senha>
-  npm run usuario -- list`);
+  npm run usuario -- list
+  npm run usuario -- token <usuario> [nome]
+  npm run usuario -- tokens <usuario>
+  npm run usuario -- revogar <id>`);
   process.exit(1);
 }
 
@@ -87,6 +107,47 @@ switch (cmd) {
     const rows = await sql`SELECT username, riot_game_name, riot_tag_line, riot_region, created_at FROM users ORDER BY created_at`;
     if (!rows.length) console.log("Nenhum usuário.");
     for (const r of rows) console.log(`${r.username.padEnd(16)} ${r.riot_game_name}#${r.riot_tag_line} (${r.riot_region})`);
+    break;
+  }
+  case "token": {
+    const [username, name = "Claude Code"] = args;
+    if (!username) usage();
+    const sql = db();
+    await ensureTokens(sql);
+    const token = `lolp_${randomBytes(32).toString("base64url")}`;
+    const hash = createHash("sha256").update(token).digest("hex");
+    const rows = await sql`
+      INSERT INTO api_tokens (username, name, token_hash)
+      SELECT username, ${name}, ${hash} FROM users WHERE username = ${username}
+      RETURNING id`;
+    if (!rows[0]) {
+      console.error(`Usuário "${username}" não encontrado.`);
+      process.exit(1);
+    }
+    console.log(`Token #${rows[0].id} de "${username}" (${name}). Guarde agora, ele não é mostrado de novo:\n\n${token}\n`);
+    break;
+  }
+  case "tokens": {
+    const [username] = args;
+    if (!username) usage();
+    const sql = db();
+    await ensureTokens(sql);
+    const rows = await sql`
+      SELECT id, name, created_at, last_used_at, revoked_at FROM api_tokens
+      WHERE username = ${username} ORDER BY id`;
+    if (!rows.length) console.log("Nenhum token.");
+    const d = (t) => (t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "nunca");
+    for (const r of rows) {
+      console.log(`#${r.id}  ${r.name}  criado ${d(r.created_at)}  último uso ${d(r.last_used_at)}${r.revoked_at ? "  (revogado)" : ""}`);
+    }
+    break;
+  }
+  case "revogar": {
+    const id = Number(args[0]);
+    if (!Number.isInteger(id)) usage();
+    const sql = db();
+    const rows = await sql`UPDATE api_tokens SET revoked_at = now() WHERE id = ${id} AND revoked_at IS NULL RETURNING username`;
+    console.log(rows[0] ? `Token #${id} de "${rows[0].username}" revogado.` : `Token #${id} não encontrado ou já revogado.`);
     break;
   }
   default:

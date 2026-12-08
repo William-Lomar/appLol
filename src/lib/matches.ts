@@ -209,6 +209,18 @@ export async function listStoredMatches(limit = 200): Promise<StoredMatch[]> {
   `) as StoredMatch[];
 }
 
+/** Saves (or, with null, removes) the Markdown analysis of one of the user's matches. False when the match is not theirs. */
+export async function saveAnalysis(id: string, text: string | null): Promise<boolean> {
+  await ensureSchema();
+  const clean = text?.trim() ? text.trim() : null;
+  const rows = await getSql()`
+    UPDATE matches SET analise = ${clean}, analise_updated_at = ${clean ? new Date().toISOString() : null}
+    WHERE username = ${await owner()} AND id = ${id}
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
 export async function getStoredMatch(id: string): Promise<StoredMatch | null> {
   await ensureSchema();
   const sql = getSql();
