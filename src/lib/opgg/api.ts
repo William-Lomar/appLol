@@ -1,6 +1,5 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { SUMMONER } from "../config";
 import { callOpgg } from "./client";
 
 export type Position = "top" | "mid" | "adc" | "support" | "jungle";
@@ -367,15 +366,15 @@ export type DetailParticipant = {
 
 /** A finished game never changes, so its detail is cached for a long time. */
 export const getGameDetailScores = unstable_cache(
-  async (gameId: string, createdAt: string): Promise<DetailParticipant[]> => {
+  async (gameId: string, createdAt: string, region: string, focusRiotId: string): Promise<DetailParticipant[]> => {
     const r = await callOpgg<{ data: { game_detail: { teams: { participants: DetailParticipant[] }[] } } }>(
       "lol_get_summoner_game_detail",
       {
-        region: SUMMONER.region,
+        region,
         game_id: gameId,
         created_at: createdAt,
         // focus_riot_id is what makes OP.GG flag our row with is_target.
-        focus_riot_id: `${SUMMONER.gameName}#${SUMMONER.tagLine}`,
+        focus_riot_id: focusRiotId,
         lang: "en_US",
         desired_output_fields: [
           "data.game_detail.teams[].participants[].{is_target,team_key}",
@@ -386,7 +385,7 @@ export const getGameDetailScores = unstable_cache(
     );
     return (r.data?.game_detail?.teams ?? []).flatMap((t) => t.participants ?? []);
   },
-  ["opgg-game-detail-scores-v2"],
+  ["opgg-game-detail-scores-v3"],
   { revalidate: 60 * 60 * 24 * 30 },
 );
 

@@ -9,6 +9,7 @@ import { MatchPlayers } from "@/components/MatchPlayers";
 import { MatchTimeline } from "@/components/MatchTimeline";
 import { RankChip } from "@/components/RankText";
 import { opggMatchUrl } from "@/lib/config";
+import { requireUser } from "@/lib/session";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, int, opScore } from "@/lib/format";
 import { getStoredMatch } from "@/lib/matches";
@@ -18,7 +19,7 @@ export const metadata = { title: "Partida · LoL Painel" };
 
 export default async function MatchPage({ params }: PageProps<"/partidas/[id]">) {
   const { id } = await params;
-  const match = await getStoredMatch(decodeURIComponent(id));
+  const [match, user] = await Promise.all([getStoredMatch(decodeURIComponent(id)), requireUser()]);
   if (!match) notFound();
 
   const [champions, version] = await Promise.all([getChampions(), getDDragonVersion()]);
@@ -34,7 +35,7 @@ export default async function MatchPage({ params }: PageProps<"/partidas/[id]">)
           ← Partidas
         </Link>
         <a
-          href={opggMatchUrl(match.id, match.played_at)}
+          href={opggMatchUrl(user, match.id, match.played_at)}
           target="_blank"
           rel="noreferrer"
           className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted transition-colors hover:border-hextech/60 hover:text-hextech"

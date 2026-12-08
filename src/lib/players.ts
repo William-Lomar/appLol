@@ -1,4 +1,5 @@
 import "server-only";
+import { requireUser } from "./session";
 import { getRanks, type RankInfo } from "./live";
 import type { StoredMatch } from "./matches";
 import { averageRank } from "./rank";
@@ -32,12 +33,12 @@ export async function getMatchPlayers(match: StoredMatch): Promise<MatchPlayersR
   try {
     const riotId = await resolveRiotMatchId(match);
     if (!riotId) return { ok: false, reason: "not-found" };
-    const [info, myPuuid] = await Promise.all([getRiotMatchInfo(riotId), getPuuid()]);
+    const [info, myPuuid, user] = await Promise.all([getRiotMatchInfo(riotId), getPuuid(), requireUser()]);
 
     let failed = 0;
     const players: MatchPlayer[] = await Promise.all(
       info.participants.map(async (p) => {
-        const r = await getRanks(p.puuid).catch((e) => {
+        const r = await getRanks(p.puuid, user.region).catch((e) => {
           console.error("getMatchPlayers rank", e);
           failed++;
           return null;

@@ -6,6 +6,7 @@ import { ChampIcon } from "@/components/ChampIcon";
 import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
 import { opggMatchUrl } from "@/lib/config";
+import { requireUser } from "@/lib/session";
 import { getDDragonVersion } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, opScore, opScoreClass, pct, wrClass } from "@/lib/format";
 import { listStoredMatches, syncMatches, type StoredMatch } from "@/lib/matches";
@@ -37,6 +38,7 @@ function hrefFor(params: { filtro: string; fila: string }) {
 }
 
 export default async function MatchesPage({ searchParams }: PageProps<"/partidas">) {
+  const user = await requireUser();
   const { filtro, fila } = await searchParams;
   const filter = FILTERS.some((f) => f.value === filtro) ? (filtro as string) : "todas";
   const queue = QUEUES.find((q) => q.value === fila) ?? QUEUES[0];
@@ -191,7 +193,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
               <li key={m.id}>
                 <MatchRow
                   href={`/partidas/${encodeURIComponent(m.id)}`}
-                  opggUrl={opggMatchUrl(m.id, m.played_at)}
+                  opggUrl={opggMatchUrl(user, m.id, m.played_at)}
                   matchId={m.id}
                   className={`card flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 p-3 sm:gap-x-5 ${
                     win ? "border-l-win" : "border-l-loss"

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { BottomNav, TopNav } from "@/components/Nav";
-import { requireSession } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { logout } from "../login/actions";
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
-  await requireSession();
+  await requireUser();
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 pt-[env(safe-area-inset-top)] sm:px-6">
       <header className="flex items-center justify-between gap-3 py-4 sm:py-5">

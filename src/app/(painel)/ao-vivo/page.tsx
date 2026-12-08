@@ -5,7 +5,7 @@ import { ChampIcon } from "@/components/ChampIcon";
 import { Lane, LaneIcon } from "@/components/Lane";
 import { RankText } from "@/components/RankText";
 import { ServerToast } from "@/components/Toasts";
-import { SUMMONER } from "@/lib/config";
+import { requireUser } from "@/lib/session";
 import { getDDragonVersion, getRunes, getSpells, type RuneInfo, type SpellInfo } from "@/lib/ddragon";
 import { int, pct, wrClass } from "@/lib/format";
 import { QUEUE_NAME, getLiveGame, type LivePlayer } from "@/lib/live";
@@ -72,8 +72,8 @@ function LiveSkeleton() {
 }
 
 async function LiveContent({ target }: { target: { gameName: string; tagLine: string } | null }) {
-  const lookup = await getLiveGame(target ?? undefined);
-  const who = target ? lookup.riotId : `${SUMMONER.gameName}#${SUMMONER.tagLine}`;
+  const [lookup, user] = await Promise.all([getLiveGame(target ?? undefined), requireUser()]);
+  const who = target ? lookup.riotId : `${user.gameName}#${user.tagLine}`;
 
   if (lookup.status === "error") {
     return (

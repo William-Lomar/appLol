@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { SUMMONER } from "./config";
+import { requireUser } from "./session";
 import { getLaneMeta, type LaneMeta, type Position } from "./opgg/api";
 import { RiotError, getPuuid, riotKeyTag, riotPlatform, riotRegional } from "./riot";
 
@@ -87,10 +87,10 @@ const getPuuidByRiotIdForKey = unstable_cache(
 
 const getRanksForKey = unstable_cache(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- part of the cache key
-  async (puuid: string, _keyTag: string): Promise<{ solo: RankInfo | null; flex: RankInfo | null }> => {
+  async (puuid: string, region: string, _keyTag: string): Promise<{ solo: RankInfo | null; flex: RankInfo | null }> => {
     const entries = await riotPlatform<
       { queueType: string; tier: string; rank: string; leaguePoints: number; wins: number; losses: number }[]
-    >(`/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`);
+    >(`/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`, region);
     const pick = (q: string): RankInfo | null => {
       const e = entries.find((x) => x.queueType === q);
       return e ? { tier: e.tier, division: e.rank, lp: e.leaguePoints, wins: e.wins, losses: e.losses } : null;
@@ -102,8 +102,8 @@ const getRanksForKey = unstable_cache(
 );
 
 /** Current Solo/Duo and Flex ranks of a player (PUUID from our own Riot key). */
-export function getRanks(puuid: string) {
-  return getRanksForKey(puuid, riotKeyTag());
+export function getRanks(puuid: string, region: string) {
+  return getRanksForKey(puuid, region, riotKeyTag());
 }
 
 /**
@@ -143,16 +143,17 @@ export type LiveLookup =
   | { status: "not-found"; riotId: string }
   | { status: "error"; riotId: string; error: string };
 
-/** Current game of the given Riot ID (default: the configured account). Never cached. */
+/** Current game of the given Riot ID (default: the logged-in user's account). Never cached. */
 export async function getLiveGame(target?: { gameName: string; tagLine: string }): Promise<LiveLookup> {
-  const gameName = target?.gameName ?? SUMMONER.gameName;
-  const tagLine = target?.tagLine ?? SUMMONER.tagLine;
+  const user = await requireUser();
+  const gameName = target?.gameName ?? user.gameName;
+  const tagLine = target?.tagLine ?? user.tagLine;
   const riotId = `${gameName}#${tagLine}`;
   try {
     const puuid = target ? await getPuuidByRiotIdForKey(gameName, tagLine, riotKeyTag()) : await getPuuid();
     let raw: RawLiveGame;
     try {
-      raw = await riotPlatform<RawLiveGame>(`/lol/spectator/v5/active-games/by-summoner/${encodeURIComponent(puuid)}`);
+      raw = await riotPlatform<RawLiveGame>(`/lol/spectator/v5/active-games/by-summoner/${encodeURIComponent(puuid)}`, user.region);
     } catch (e) {
       if (e instanceof RiotError && e.status === 404) return { status: "not-in-game", riotId };
       throw e;
@@ -179,7 +180,7 @@ export async function getLiveGame(target?: { gameName: string; tagLine: string }
       Promise.all(
         players.map(async (p) => {
           if (!p.puuid) return;
-          const r = await getRanksForKey(p.puuid, riotKeyTag()).catch(() => null);
+          const r = await getRanksForKey(p.puuid, user.region, riotKeyTag()).catch(() => null);
           p.rank = (flex ? r?.flex : r?.solo) ?? (flex ? r?.solo : r?.flex) ?? null;
         }),
       ),

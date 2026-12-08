@@ -1,20 +1,20 @@
-import { SUMMONER } from "@/lib/config";
 import { getDDragonVersion } from "@/lib/ddragon";
 import { int } from "@/lib/format";
 import type { StoredMatch } from "@/lib/matches";
 import { getChampions } from "@/lib/opgg/api";
 import { getMatchPlayers, type MatchPlayer } from "@/lib/players";
 import { rankLabel } from "@/lib/rank";
+import { requireUser } from "@/lib/session";
 import { PlayerIcon } from "./PlayerIcon";
 import { RankChip, RankText } from "./RankText";
 import { ServerToast } from "./Toasts";
 
-function opggPlayerUrl(p: MatchPlayer) {
-  return `https://op.gg/lol/summoners/${SUMMONER.region.toLowerCase()}/${encodeURIComponent(`${p.riotIdGameName}-${p.riotIdTagline}`)}`;
+function opggPlayerUrl(p: MatchPlayer, region: string) {
+  return `https://op.gg/lol/summoners/${region.toLowerCase()}/${encodeURIComponent(`${p.riotIdGameName}-${p.riotIdTagline}`)}`;
 }
 
 export async function MatchPlayers({ match }: { match: StoredMatch }) {
-  const result = await getMatchPlayers(match);
+  const [result, { region }] = await Promise.all([getMatchPlayers(match), requireUser()]);
   const opggAvg = match.avg_tier ? rankLabel(match.avg_tier, match.avg_division) : null;
 
   if (!result.ok) {
@@ -97,7 +97,7 @@ export async function MatchPlayers({ match }: { match: StoredMatch }) {
                   />
                   <div className="min-w-0 flex-1">
                     <a
-                      href={opggPlayerUrl(p)}
+                      href={opggPlayerUrl(p, region)}
                       target="_blank"
                       rel="noreferrer"
                       className="block truncate text-sm font-medium hover:text-hextech"

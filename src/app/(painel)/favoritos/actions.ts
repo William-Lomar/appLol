@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { saveFavoritesToDb, type Favorites } from "@/lib/favorites";
-import { requireSession } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 
 export async function saveFavorites(
   favorites: Favorites,
 ): Promise<{ ok: true; favorites: Favorites } | { ok: false; error: string }> {
-  await requireSession();
+  await requireUser();
   try {
     const saved = await saveFavoritesToDb(favorites);
     revalidatePath("/", "layout");

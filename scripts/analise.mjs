@@ -6,14 +6,21 @@
 //   npm run analise -- set <id> <file.md> save the Markdown file as the analysis
 //   npm run analise -- clear <id>         remove a match's analysis
 //
-// Reads DATABASE_URL and APP_USERNAME from .env.local (see package.json).
+// Acts on one user's matches: pass --user <usuario> (or set ANALISE_USER in .env.local).
+// Reads DATABASE_URL from .env.local (see package.json).
 
 import { readFileSync } from "node:fs";
 import { neon } from "@neondatabase/serverless";
 
 const sql = neon(process.env.DATABASE_URL);
-const user = process.env.APP_USERNAME;
-const [cmd, ...args] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const userFlag = argv.indexOf("--user");
+const user = userFlag >= 0 ? argv.splice(userFlag, 2)[1] : process.env.ANALISE_USER;
+if (!user) {
+  console.error("Informe o usuário: npm run analise -- --user <usuario> <comando> (ou ANALISE_USER no .env.local).");
+  process.exit(1);
+}
+const [cmd, ...args] = argv;
 
 function brt(ts) {
   return new Date(ts).toLocaleString("pt-BR", {

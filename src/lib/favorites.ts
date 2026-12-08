@@ -1,4 +1,5 @@
 import "server-only";
+import { requireUser } from "./session";
 import { cookies } from "next/headers";
 import type { Position } from "./opgg/api";
 import { MY_POSITIONS } from "./config";
@@ -30,16 +31,14 @@ export function sanitizeFavorites(input: unknown): Favorites {
   return out;
 }
 
-function owner() {
-  const user = process.env.APP_USERNAME;
-  if (!user) throw new Error("APP_USERNAME não está configurado.");
-  return user;
+async function owner() {
+  return (await requireUser()).username;
 }
 
 export async function getFavorites(): Promise<Favorites> {
   await ensureSchema();
   const sql = getSql();
-  const rows = (await sql`SELECT data FROM favorites WHERE username = ${owner()}`) as { data: unknown }[];
+  const rows = (await sql`SELECT data FROM favorites WHERE username = ${await owner()}`) as { data: unknown }[];
   if (rows[0]) return sanitizeFavorites(rows[0].data);
 
   // First run against the database: bring over favorites saved in the old cookie.
@@ -62,7 +61,7 @@ export async function saveFavoritesToDb(favorites: Favorites): Promise<Favorites
   const sql = getSql();
   await sql`
     INSERT INTO favorites (username, data, updated_at)
-    VALUES (${owner()}, ${JSON.stringify(clean)}::jsonb, now())
+    VALUES (${await owner()}, ${JSON.stringify(clean)}::jsonb, now())
     ON CONFLICT (username) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
   `;
   return clean;

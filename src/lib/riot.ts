@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
-import { SUMMONER } from "./config";
+import { requireUser } from "./session";
 
 /** BR accounts and matches live in the "americas" routing region. */
 const HOST = "https://americas.api.riotgames.com";
@@ -30,8 +30,8 @@ const PLATFORM: Record<string, string> = {
   KR: "kr", JP: "jp1", TR: "tr1", RU: "ru", ME: "me1", SG: "sg2", TW: "tw2", VN: "vn2",
 };
 
-export function riotPlatform<T>(path: string): Promise<T> {
-  const platform = PLATFORM[SUMMONER.region.toUpperCase()] ?? "br1";
+export function riotPlatform<T>(path: string, region: string): Promise<T> {
+  const platform = PLATFORM[region.toUpperCase()] ?? "br1";
   return riot<T>(path, 0, `https://${platform}.api.riotgames.com`);
 }
 
@@ -70,18 +70,20 @@ async function riot<T>(path: string, attempt = 0, host = HOST): Promise<T> {
 
 const getPuuidForKey = unstable_cache(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- part of the cache key
-  async (_keyTag: string): Promise<string> => {
+  async (gameName: string, tagLine: string, _keyTag: string): Promise<string> => {
     const a = await riot<{ puuid: string }>(
-      `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(SUMMONER.gameName)}/${encodeURIComponent(SUMMONER.tagLine)}`,
+      `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
     );
     return a.puuid;
   },
-  ["riot-puuid-v2", SUMMONER.gameName, SUMMONER.tagLine],
+  ["riot-puuid-v3"],
   { revalidate: MONTH },
 );
 
-export function getPuuid() {
-  return getPuuidForKey(keyTag());
+/** PUUID of the logged-in user's Riot account. */
+export async function getPuuid() {
+  const user = await requireUser();
+  return getPuuidForKey(user.gameName, user.tagLine, keyTag());
 }
 
 // ---------- Match (only the fields we use) ----------
@@ -343,10 +345,11 @@ const DRAGON_LABEL: Record<string, string> = {
 
 export async function buildTimelineDigest(
   matchId: string,
+  puuid: string,
   itemMeta: (id: number) => ItemMeta | undefined,
 ): Promise<TimelineDigest> {
   const isCompletedItem = (id: number) => !!itemMeta(id)?.finished;
-  const [puuid, info] = await Promise.all([getPuuid(), getRiotMatchInfo(matchId)]);
+  const info = await getRiotMatchInfo(matchId);
   const tl = await riot<{ info: { frames: Frame[] } }>(`/lol/match/v5/matches/${matchId}/timeline`);
 
   const players: DigestPlayer[] = info.participants.map((p) => ({

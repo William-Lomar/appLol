@@ -15,6 +15,15 @@ export function getSql() {
 }
 
 const SCHEMA = [
+  // Users are inserted by hand (no sign-up screen yet): see scripts/usuario.mjs.
+  `CREATE TABLE IF NOT EXISTS users (
+     username        text PRIMARY KEY,
+     password_hash   text NOT NULL,
+     riot_game_name  text NOT NULL,
+     riot_tag_line   text NOT NULL,
+     riot_region     text NOT NULL DEFAULT 'BR',
+     created_at      timestamptz NOT NULL DEFAULT now()
+   )`,
   `CREATE TABLE IF NOT EXISTS favorites (
      username   text PRIMARY KEY,
      data       jsonb NOT NULL,
@@ -54,6 +63,14 @@ const SCHEMA = [
   // Average rank of the 10 players (OP.GG), e.g. BRONZE / 2.
   `ALTER TABLE matches ADD COLUMN IF NOT EXISTS avg_tier text`,
   `ALTER TABLE matches ADD COLUMN IF NOT EXISTS avg_division integer`,
+  // Two users can play the same game: a match row is unique per user, not globally.
+  `DO $$ BEGIN
+     IF (SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid
+         WHERE c.relname = 'matches' AND i.indisprimary AND i.indnkeyatts = 1) > 0 THEN
+       ALTER TABLE matches DROP CONSTRAINT matches_pkey;
+       ALTER TABLE matches ADD PRIMARY KEY (username, id);
+     END IF;
+   END $$`,
 ];
 
 /** Creates the schema on first use (idempotent). */

@@ -7,7 +7,8 @@ import { RefreshDashboard } from "./RefreshDashboard";
 import { ChampIcon } from "@/components/ChampIcon";
 import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
-import { MY_POSITIONS, SUMMONER, opggMatchUrl, opggProfileUrl } from "@/lib/config";
+import { MY_POSITIONS, opggMatchUrl, opggProfileUrl } from "@/lib/config";
+import { requireUser } from "@/lib/session";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
 import {
@@ -72,16 +73,17 @@ function SectionError({ title, error }: { title: string; error: unknown }) {
 }
 
 async function ProfileSection() {
+  const user = await requireUser();
   let profile;
   try {
-    profile = await getProfile(SUMMONER.gameName, SUMMONER.tagLine, SUMMONER.region);
+    profile = await getProfile(user.gameName, user.tagLine, user.region);
   } catch (e) {
     return <SectionError title="Perfil" error={e} />;
   }
   const ranked = profile.league_stats.filter(
     (r) => r.game_type === "SOLORANKED" || r.game_type === "FLEXRANKED",
   );
-  const opggUrl = opggProfileUrl();
+  const opggUrl = opggProfileUrl(user);
 
   return (
     <section className="card flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -190,6 +192,7 @@ async function FavoritesSection() {
 }
 
 async function MatchesSection() {
+  const user = await requireUser();
   let badges = new Map<string, Badge>();
   let syncInfo: { stored: number; error?: string } = { stored: 0 };
   let matches;
@@ -311,7 +314,7 @@ async function MatchesSection() {
             <li key={m.id}>
               <MatchRow
                 href={remake ? undefined : `/partidas/${encodeURIComponent(m.id)}`}
-                opggUrl={opggMatchUrl(m.id, m.created_at)}
+                opggUrl={opggMatchUrl(user, m.id, m.created_at)}
                 matchId={m.id}
                 className={rowClass}
               >
@@ -326,11 +329,12 @@ async function MatchesSection() {
 }
 
 async function MostPlayedSection() {
+  const user = await requireUser();
   let profile;
   let maps;
   try {
     [profile, maps] = await Promise.all([
-      getProfile(SUMMONER.gameName, SUMMONER.tagLine, SUMMONER.region),
+      getProfile(user.gameName, user.tagLine, user.region),
       championMap(),
     ]);
   } catch (e) {
