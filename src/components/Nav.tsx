@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/matchup", label: "Matchup", icon: SwordsIcon },
   { href: "/partidas", label: "Partidas", icon: ListIcon },
   { href: "/favoritos", label: "Favoritos", icon: StarIcon },
+  { href: "/ia", label: "IA", icon: ChatIcon },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -44,7 +45,7 @@ export function BottomNav() {
       aria-label="Principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg sm:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-6">
         {LINKS.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
@@ -81,6 +82,15 @@ function svgProps(active: boolean) {
     strokeLinejoin: "round" as const,
     "aria-hidden": true,
   };
+}
+
+function ChatIcon({ active }: IconProps) {
+  return (
+    <svg {...svgProps(active)}>
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M8 9.5h8M8 12.5h5" />
+    </svg>
+  );
 }
 
 function HomeIcon({ active }: IconProps) {

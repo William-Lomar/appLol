@@ -6,6 +6,7 @@ import { ChampIcon } from "@/components/ChampIcon";
 import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
 import { opggMatchUrl } from "@/lib/config";
+import { matchAiHref } from "@/components/MatchHeader";
 import { requireUser } from "@/lib/session";
 import { getDDragonVersion } from "@/lib/ddragon";
 import { QUEUE_LABEL, dateTimeBR, duration, opScore, opScoreClass, pct, wrClass } from "@/lib/format";
@@ -193,6 +194,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/partidas
               <li key={m.id}>
                 <MatchRow
                   href={`/partidas/${encodeURIComponent(m.id)}`}
+                  aiHref={matchAiHref(m.id)}
                   opggUrl={opggMatchUrl(user, m.id, m.played_at)}
                   matchId={m.id}
                   className={`card flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 p-3 sm:gap-x-5 ${

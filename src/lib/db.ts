@@ -34,6 +34,24 @@ const SCHEMA = [
      last_used_at  timestamptz,
      revoked_at    timestamptz
    )`,
+  // What the AI knows about the player across conversations (src/lib/memory.ts).
+  `CREATE TABLE IF NOT EXISTS player_memory (
+     id          serial PRIMARY KEY,
+     username    text NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+     categoria   text NOT NULL,
+     texto       text NOT NULL,
+     created_at  timestamptz NOT NULL DEFAULT now(),
+     updated_at  timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS player_memory_user_idx ON player_memory (username)`,
+  // AI chat conversations (src/lib/chats.ts): one per user and scope ("global" or "partida:<id>").
+  `CREATE TABLE IF NOT EXISTS chats (
+     username    text NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+     scope       text NOT NULL,
+     messages    jsonb NOT NULL DEFAULT '[]',
+     updated_at  timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (username, scope)
+   )`,
   `CREATE TABLE IF NOT EXISTS favorites (
      username   text PRIMARY KEY,
      data       jsonb NOT NULL,

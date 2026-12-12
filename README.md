@@ -23,6 +23,8 @@ npm run dev
 |---|---|
 | `AUTH_SECRET` | Assina o cookie de sessão (`openssl rand -hex 32`) |
 | `RIOT_KEY` | API da Riot (timeline, jogadores, ao vivo) |
+| `OPENAI_API_KEY` | Chat com IA (secret) |
+| `OPENAI_MODEL` | Opcional: modelo do chat (padrão `gpt-6-luna`) |
 | `DATABASE_URL` | Postgres (Neon). Criada pela integração; localmente: `vercel env pull` |
 
 ## Usuários
@@ -45,6 +47,13 @@ VALUES ('usuario', '<saída do npm run usuario -- hash>', 'Nome', 'TAG', 'BR');
 
 `favorites` e `matches` são separados pela coluna `username`; a chave das partidas é `(username, id)`, então dois usuários podem ter a mesma partida.
 
+## IA no painel
+
+- **IA** (`/ia`): conversa geral sobre o desempenho, e o painel “O que a IA sabe sobre você” (memória).
+- **IA da partida** (`/partidas/<id>/ia`, botão “Conversar com a IA” e ícone IA nas listas): conversa sobre uma partida; a IA pode propor a análise, que você salva com “Salvar como análise”.
+- OpenAI via AI SDK (`src/app/api/chat/route.ts`); as ferramentas são as mesmas do MCP (`src/lib/assistant.ts`). Conversas na tabela `chats`, uma por usuário e escopo.
+- **Memória** (`player_memory`, `src/lib/memory.ts`): pontos fortes/fracos, preferências, objetivos e observações. Vai no prompt de toda conversa; a IA atualiza com `atualizar_memoria`, e “Nova conversa” resume a conversa na memória antes de apagar (se o resumo falhar, nada é apagado).
+
 ## MCP (análises no Claude Code)
 
 O app expõe um servidor MCP em `/api/mcp` (Streamable HTTP). Cada usuário usa um token próprio e só enxerga os próprios dados.
@@ -61,7 +70,7 @@ No Claude Code do usuário:
 claude mcp add --transport http --scope user lol-painel https://lol-painel.vercel.app/api/mcp --header "Authorization: Bearer <token>"
 ```
 
-Ferramentas: `listar_partidas` (sincroniza com o OP.GG e filtra por fila / com ou sem análise), `detalhe_partida` (estatísticas, 10 jogadores com elo e linha do tempo da API da Riot), `salvar_analise` (Markdown; vazio apaga), `favoritos` e `matchup`.
+Ferramentas: `listar_partidas` (sincroniza com o OP.GG e filtra por fila / com ou sem análise), `detalhe_partida` (estatísticas, 10 jogadores com elo e linha do tempo da API da Riot, com todos os abates), `salvar_analise` (Markdown; vazio apaga), `favoritos`, `matchup`, `memoria` e `atualizar_memoria` (a mesma memória da IA do painel).
 
 Os tokens ficam na tabela `api_tokens` (só o SHA-256). `src/app/api/mcp/route.ts` valida o token e roda o código do app dentro de `runAsUser`, então `requireUser()` devolve o dono do token em vez de ler o cookie.
 

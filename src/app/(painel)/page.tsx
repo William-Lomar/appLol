@@ -8,6 +8,7 @@ import { ChampIcon } from "@/components/ChampIcon";
 import { MatchBadge } from "@/components/MatchBadge";
 import { MatchRow } from "@/components/MatchRow";
 import { MY_POSITIONS, opggMatchUrl, opggProfileUrl } from "@/lib/config";
+import { matchAiHref } from "@/components/MatchHeader";
 import { requireUser } from "@/lib/session";
 import { getDDragonVersion, itemIconUrl } from "@/lib/ddragon";
 import { getFavorites } from "@/lib/favorites";
@@ -314,6 +315,7 @@ async function MatchesSection() {
             <li key={m.id}>
               <MatchRow
                 href={remake ? undefined : `/partidas/${encodeURIComponent(m.id)}`}
+                aiHref={remake ? undefined : matchAiHref(m.id)}
                 opggUrl={opggMatchUrl(user, m.id, m.created_at)}
                 matchId={m.id}
                 className={rowClass}

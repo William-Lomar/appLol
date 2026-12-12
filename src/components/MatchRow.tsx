@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AiIcon } from "./AiIcon";
 import { notify } from "./Toasts";
 
 type MenuState = { x: number; y: number } | null;
@@ -13,12 +14,15 @@ type MenuState = { x: number; y: number } | null;
  */
 export function MatchRow({
   href,
+  aiHref,
   opggUrl,
   matchId,
   className,
   children,
 }: {
   href?: string;
+  /** AI chat about this match (icon button and menu item). */
+  aiHref?: string;
   opggUrl: string;
   matchId: string;
   className: string;
@@ -60,7 +64,7 @@ export function MatchRow({
   function showMenuAt(x: number, y: number) {
     openedAt.current = Date.now();
     const W = 240;
-    const H = href ? 270 : 160;
+    const H = href ? (aiHref ? 315 : 270) : 160;
     setMenu({
       x: Math.max(8, Math.min(x, window.innerWidth - W - 8)),
       y: Math.max(8, Math.min(y, window.innerHeight - H - 8)),
@@ -135,6 +139,18 @@ export function MatchRow({
       )}
       {/* Content stays unpositioned, so the transparent cover link above it takes the clicks. */}
       {children}
+      {aiHref && (
+        <Link
+          href={aiHref}
+          data-no-longpress
+          className="relative z-10 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-gold/40 px-2.5 text-xs text-gold-strong transition-colors hover:border-gold hover:bg-gold/10"
+          title="Conversar com a IA sobre esta partida"
+          aria-label="Conversar com a IA sobre esta partida"
+        >
+          <AiIcon size={15} />
+          IA
+        </Link>
+      )}
       <a
         href={opggUrl}
         target="_blank"
@@ -171,6 +187,12 @@ export function MatchRow({
               >
                 Abrir em nova aba
               </button>
+              {aiHref && (
+                <button role="menuitem" className={item} onClick={() => router.push(aiHref)}>
+                  <AiIcon size={16} className="text-gold-strong" />
+                  Conversar com a IA
+                </button>
+              )}
               <div className="my-1 h-px bg-border" />
             </>
           )}

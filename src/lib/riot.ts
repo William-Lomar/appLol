@@ -299,7 +299,24 @@ export type TimelineDigest = {
   /** Completed items (legendaries and boots) in purchase order. */
   items: { t: number; itemId: number }[];
   objectives: { t: number; team: "nós" | "eles"; kind: string; detail: string }[];
-  firstBlood: { t: number; team: "nós" | "eles"; byMe: boolean; onMe: boolean } | null;
+  firstBlood: {
+    t: number;
+    team: "nós" | "eles";
+    byMe: boolean;
+    onMe: boolean;
+    killer: string | null;
+    victim: string | null;
+  } | null;
+  /** Every champion kill of the game (both teams), in order. */
+  kills: {
+    t: number;
+    /** Team of the killer. */
+    team: "nós" | "eles";
+    killer: string | null;
+    victim: string | null;
+    assisters: string[];
+    zone: string;
+  }[];
 };
 
 /** Rough Summoner's Rift zone from map coordinates (0–14820, blue base bottom-left). */
@@ -368,6 +385,13 @@ export async function buildTimelineDigest(
   const enemyJungler = players.find((p) => p.team !== me.team && p.position === "JUNGLE");
   const side = (team: number | undefined): "nós" | "eles" => (team === me.team ? "nós" : "eles");
   const label = (id: number | undefined) => (id ? (byId.get(id)?.champion ?? null) : null);
+  /** "Thresh (Suporte)": champion and role, for the full kill list. */
+  const who = (id: number | undefined) => {
+    const p = id ? byId.get(id) : undefined;
+    if (!p) return null;
+    const pos = POS_LABEL[p.position];
+    return pos ? `${p.champion} (${pos})` : p.champion;
+  };
 
   const minutes: TimelineDigest["minutes"] = tl.info.frames.map((f) => {
     let diff = 0;
@@ -448,6 +472,7 @@ export async function buildTimelineDigest(
   const purchases: { t: number; itemId: number }[] = [];
   const objectives: TimelineDigest["objectives"] = [];
   let firstBlood: TimelineDigest["firstBlood"] = null;
+  const kills: TimelineDigest["kills"] = [];
 
   for (const f of tl.info.frames) {
     // A frame's events happened before its timestamp; its gold numbers are the state after them.
@@ -465,8 +490,24 @@ export async function buildTimelineDigest(
       if (e.type === "CHAMPION_KILL") {
         const killerTeam = e.killerId ? byId.get(e.killerId)?.team : e.victimId ? (byId.get(e.victimId)!.team === 100 ? 200 : 100) : undefined;
         if (!firstBlood && e.killerId) {
-          firstBlood = { t, team: side(killerTeam), byMe: e.killerId === me.id, onMe: e.victimId === me.id };
+          firstBlood = {
+            t,
+            team: side(killerTeam),
+            byMe: e.killerId === me.id,
+            onMe: e.victimId === me.id,
+            killer: who(e.killerId),
+            victim: who(e.victimId),
+          };
         }
+        kills.push({
+          t,
+          team: side(killerTeam),
+          // killerId 0 = executed by a tower/minion/monster.
+          killer: who(e.killerId) ?? (e.killerId === 0 ? "execução (torre/tropa/monstro)" : null),
+          victim: who(e.victimId),
+          assisters: (e.assistingParticipantIds ?? []).map((id) => who(id)).filter((c): c is string => !!c),
+          zone: zoneOf(e.position, me.team),
+        });
         if (e.victimId === me.id) {
           const assisters = (e.assistingParticipantIds ?? []).map((id) => label(id)).filter((c): c is string => !!c);
           const involved = [e.killerId, ...(e.assistingParticipantIds ?? [])];
@@ -528,5 +569,6 @@ export async function buildTimelineDigest(
     items: purchases.filter((p) => isCompletedItem(p.itemId)),
     objectives,
     firstBlood,
+    kills,
   };
 }
