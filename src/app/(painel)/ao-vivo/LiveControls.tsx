@@ -78,7 +78,7 @@ export function PlayerSearch({ initial, isOther }: { initial: string; isOther: b
         e.preventDefault();
         const v = value.trim();
         if (v && !v.includes("#")) {
-          notify("error", "Riot ID inválido", "Use o formato Nome#TAG, por exemplo Kuroi Washi#br1.");
+          notify("error", "Riot ID inválido", "Use o formato Nome#TAG, por exemplo Nome#br1.");
           return;
         }
         router.push(v ? `/ao-vivo?jogador=${encodeURIComponent(v)}` : "/ao-vivo");

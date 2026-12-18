@@ -5,7 +5,7 @@
  *   class Data: summoner
  *   class Summoner: game_name,level
  *
- *   LolGetSummonerProfile(Data(Summoner("Kuroi Washi",164)))
+ *   LolGetSummonerProfile(Data(Summoner("Nome",164)))
  *
  * `parseOpgg` turns that into plain objects keyed by the declared field names.
  * Responses that are already JSON are parsed as JSON.
