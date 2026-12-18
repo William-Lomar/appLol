@@ -1,5 +1,9 @@
 # LoL Painel
 
+> ## 🚀 Em produção: **[lol-painel.vercel.app](https://lol-painel.vercel.app)**
+>
+> Hospedado na Vercel. O acesso é com login: ainda não há cadastro aberto.
+
 Painel pessoal de League of Legends com dados do OP.GG (via o servidor MCP público `https://mcp-api.op.gg/mcp`).
 
 - **Painel** (`/`): ranque Solo/Flex, favoritos por rota, últimas 10 partidas e mais jogados.
