@@ -4,6 +4,35 @@
 >
 > Hospedado na Vercel. O acesso é com login: ainda não há cadastro aberto.
 
+## Demonstração
+
+![Passeio pelo painel: partidas, linha do tempo, análise, matchup e IA](docs/demo.gif)
+
+<details>
+<summary><strong>Ver as telas em tamanho maior</strong></summary>
+
+### Painel: ranque, favoritos e últimas partidas
+
+![Painel com ranque, favoritos por rota e últimas partidas](docs/painel.png)
+
+### Partida: diferença de ouro, mortes, itens e objetivos
+
+![Linha do tempo de uma partida](docs/linha-do-tempo.png)
+
+### Matchup: qual favorito escolher contra o adversário
+
+![Ranking dos favoritos contra o adversário da rota](docs/matchup.png)
+
+### IA: conversa sobre o desempenho e memória do jogador
+
+![Conversa com a IA e memória do jogador](docs/ia.png)
+
+</details>
+
+<sub>Jogadores, partidas, análise e conversa com a IA são fictícios, criados para a demonstração. As estatísticas do Matchup são do OP.GG.</sub>
+
+## Funcionalidades
+
 Painel pessoal de League of Legends com dados do OP.GG (via o servidor MCP público `https://mcp-api.op.gg/mcp`).
 
 - **Painel** (`/`): ranque Solo/Flex, favoritos por rota, últimas 10 partidas e mais jogados.
