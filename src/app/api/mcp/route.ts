@@ -139,4 +139,6 @@ async function handle(request: Request) {
   });
 }
 
-export { handle as GET, handle as POST, handle as DELETE };
+// Only POST: Next answers 405 to GET and DELETE, which tells MCP clients there is no SSE stream or session here.
+// Answering GET with a stream that closes at once makes them reconnect every second, burning invocations.
+export { handle as POST };
