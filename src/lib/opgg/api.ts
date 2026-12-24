@@ -83,6 +83,24 @@ export type Profile = {
 export const OPGG_PROFILE_TAG = "opgg-profile";
 export const OPGG_MATCHES_TAG = "opgg-matches";
 
+/**
+ * OP.GG's MCP server caches replies by the exact arguments and can keep serving an old one
+ * for days (new games show on op.gg but not here). Shuffling the field names inside each
+ * `{...}` asks for the same data under a different cache key.
+ */
+function freshFields(fields: string[]): string[] {
+  return fields.map((field) =>
+    field.replace(/\{([^}]*)\}$/, (_, list: string) => {
+      const names = list.split(",");
+      for (let i = names.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [names[i], names[j]] = [names[j], names[i]];
+      }
+      return `{${names.join(",")}}`;
+    }),
+  );
+}
+
 export const getProfile = unstable_cache(
   async (gameName: string, tagLine: string, region: string): Promise<Profile> => {
     const r = await callOpgg<{ data: { summoner: Profile } }>("lol_get_summoner_profile", {
@@ -90,12 +108,12 @@ export const getProfile = unstable_cache(
       tag_line: tagLine,
       region,
       lang: "pt_BR",
-      desired_output_fields: [
+      desired_output_fields: freshFields([
         "data.summoner.{game_name,tagline,level,profile_image_url}",
         "data.summoner.league_stats[].{game_type,win,lose}",
         "data.summoner.league_stats[].tier_info.{tier,division,lp,tier_image_url}",
         "data.summoner.most_champions.champion_stats[].{id,champion_name,play,win,lose,kill,death,assist}",
-      ],
+      ]),
     });
     return r.data.summoner;
   },
@@ -140,12 +158,12 @@ export const getMatches = unstable_cache(
       region,
       limit: 20,
       lang: "pt_BR",
-      desired_output_fields: [
+      desired_output_fields: freshFields([
         "data.game_history[].{id,created_at,game_type,game_length_second}",
         "data.game_history[].average_tier_info.{tier,division}",
         "data.game_history[].participants[].{champion_id,champion_name,position,items[],items_names[]}",
         "data.game_history[].participants[].stats.{kill,death,assist,result,minion_kill,neutral_minion_kill,total_damage_dealt_to_champions,op_score,op_score_rank,gold_earned,ward_place}",
-      ],
+      ]),
     });
     return r.data.game_history ?? [];
   },
